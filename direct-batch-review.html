@@ -1470,6 +1470,7 @@ execute.onclick=async()=>{
   for(let step=0;!result.complete&&step<MAX_BATCH_ROWS*3;step++){
    if(result.expired){const error=Error('انتهت مدة الاعتماد. لا تنشئ دفعة جديدة؛ استخدم استئناف نفس الدفعة بعد مراجعة حالتها.');error.code='DIRECT_APPROVAL_EXPIRED';throw error;}
    statusBox.textContent='تم تأكيد '+result.processedRows+' من '+result.totalRows+' صف. جارٍ تسجيل الصف التالي بنفس معرّف الدفعة…';
+   showBatchProgress_({...result,busy:true});
    try{result=await call('directConnection.execute',{id:grantId,chunked:true});}
    catch(error){if(!['BATCH_CONNECTION_TIMEOUT','DIRECT_BATCH_IN_PROGRESS'].includes(error.code)&&!['TypeError','AbortError'].includes(error.name)&&!/fetch|network|connection/i.test(error.message||''))throw error;statusBox.textContent='انقطع الرد؛ يجري التحقق من نفس الدفعة تلقائيًا قبل أي محاولة أخرى.';}
    result=await waitForSameBatch_(grantId);
