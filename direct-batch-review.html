@@ -92,6 +92,7 @@ main{width:calc(100% - 1.5rem);max-width:76rem;box-sizing:border-box;overflow:hi
 @media(max-width:600px){.evidence-dialog{padding:14px}.evidence-collection li span{flex-basis:100%}.bank-file-queue li{align-items:stretch;flex-direction:column}}
 @media print{.evidence-collection,.evidence-dialog,.bank-file-queue{display:none!important}}
 
+.batch-progress{border:1px solid #bcd9ce;border-radius:10px;padding:12px;margin:12px 0;background:#f7fbf9}.batch-progress-summary{font-weight:700;color:#135e43}.batch-progress-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px;padding-top:10px;max-height:min(240px,35vh);overflow-y:auto;overscroll-behavior:contain}.batch-progress-card{padding:9px;border-radius:7px;border:1px solid #d5dedb;background:#f4f6f5;color:#52645d;font-size:13px}.batch-progress-card.confirmed{background:#e5f6e9;border-color:#83c89a;color:#135d30}.batch-progress-card.checking{background:#fff6dc;border-color:#d6b55c;color:#765d12}#rows tbody tr.batch-row-confirmed,#rows tbody tr.batch-row-confirmed td{background:#edf9f0!important;border-color:#82be95!important}#rows tbody tr.batch-row-checking{outline:2px solid #d8b65a}.batch-row-progress{display:block;color:#145d33;margin-bottom:7px;font-size:13px}
 </style>
 <main>
 <h1>مراجعة دفعة الحركات</h1>
@@ -1415,7 +1416,7 @@ approve.onclick=async()=>{
   try{
     const result=await call('directConnection.approval.confirm',{transactions,fingerprint:previewFingerprint,confirmed:true});
     if(!result.verified)throw Error('تعذر تأكيد الاعتماد.');
-    grantId=result.id;execute.disabled=false;statusBox.textContent='تم اعتماد الدفعة. راجعها ثم اضغط تسجيل.';
+    grantId=result.id;try{saveBatchDraft();sessionStorage.setItem(batchAttemptKey+'.binding',JSON.stringify({id:grantId,draft:sessionStorage.getItem(batchDraftKey)}));}catch{}execute.disabled=false;statusBox.textContent='تم اعتماد الدفعة. راجعها ثم اضغط تسجيل.';
   }catch(error){statusBox.textContent=batchFailure(error);approve.disabled=false;file.disabled=false;controls.disabled=false}
 };
 function finishBatch(results){
@@ -1426,17 +1427,35 @@ function finishBatch(results){
   batchEditor.reset();document.querySelector('#rows tbody').replaceChildren();
   document.querySelector('#source-text').value='';defaultsPanel.hidden=true;warningPanel.hidden=true;
   controls.disabled=false;file.disabled=false;file.value='';approve.disabled=true;execute.disabled=true;execute.textContent=executeLabel;
-  try{sessionStorage.removeItem(batchDraftKey);sessionStorage.removeItem(batchAttemptKey);sessionStorage.removeItem(warningKey);sessionStorage.setItem('foozix.batch.lastReceipt',JSON.stringify({at:new Date().toISOString(),results}));}catch{}
+  try{sessionStorage.removeItem(batchDraftKey);sessionStorage.removeItem(batchAttemptKey);sessionStorage.removeItem(batchAttemptKey+'.binding');sessionStorage.removeItem(warningKey);sessionStorage.setItem('foozix.batch.lastReceipt',JSON.stringify({at:new Date().toISOString(),results}));}catch{}
   statusBox.textContent='✓ اكتمل تسجيل الدفعة بنجاح — '+results.length+' حركة تم تسجيلها ومطابقتها. الصفحة جاهزة لدفعة جديدة.';
   const receipt=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('ul');
   summary.textContent='تفاصيل الدفعة المكتملة — '+results.length+' حركة';receipt.append(summary,list);
   for(const row of results){const item=document.createElement('li');item.textContent='الحركة '+row.transactionId+'، القيد '+row.journalId;list.append(item)}
   preview.replaceChildren(receipt);document.querySelector('#source-text').focus();
 }
+function showBatchProgress_(state){
+ if(!Array.isArray(state.confirmedRows))return;
+ const count=Number(state.totalRows),confirmed=new Set(state.confirmedRows);
+ if(!Number.isInteger(count)||count<1||count>MAX_BATCH_ROWS||confirmed.size!==state.processedRows||[...confirmed].some(i=>!Number.isInteger(i)||i<0||i>=count))throw Error('حالة الصفوف غير متطابقة؛ لن يعاد إرسال الدفعة.');
+ let panel=document.querySelector('#batch-row-status-panel');if(!panel){panel=document.createElement('section');panel.id='batch-row-status-panel';panel.className='batch-progress';const title=document.createElement('p'),detail=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('div');detail.open=true;title.className='batch-progress-summary';summary.textContent='حالة كل صف في نفس الدفعة';list.className='batch-progress-list';detail.append(summary,list);panel.append(title,detail);statusBox.after(panel);}
+ panel.hidden=false;panel.querySelector('.batch-progress-summary').textContent='✓ تم تأكيد '+confirmed.size+' من '+count+' صف — '+(count-confirmed.size)+' لم يكتمل تأكيدها بعد.';
+ const list=panel.querySelector('.batch-progress-list');list.replaceChildren();const firstPending=Array.from({length:count},(_,i)=>i).find(i=>!confirmed.has(i));
+ const editorRows=[...document.querySelector('#rows tbody').rows];let bound=false;
+ try{const binding=JSON.parse(sessionStorage.getItem(batchAttemptKey+'.binding')||'null');bound=binding?.id===grantId&&binding.draft===sessionStorage.getItem(batchDraftKey)&&editorRows.length===count;}catch{}
+ if(!bound)for(const row of editorRows){row.classList.remove('batch-row-confirmed','batch-row-checking');row.querySelector('.batch-row-progress')?.remove();}
+ for(let index=0;index<count;index++){
+  const done=confirmed.has(index),checking=!done&&state.busy&&index===firstPending,label=done?'✓ تم التسجيل':checking?'◌ جارٍ التحقق':'○ في الانتظار',card=document.createElement('div');card.className='batch-progress-card '+(done?'confirmed':checking?'checking':'pending');card.dataset.rowIndex=String(index);card.textContent='الصف '+(index+1)+' — '+label;list.append(card);
+  if(bound){const row=editorRows[index];row.classList.toggle('batch-row-confirmed',done);row.classList.toggle('batch-row-checking',checking);let badge=row.querySelector('.batch-row-progress');if(!badge){badge=document.createElement('strong');badge.className='batch-row-progress';row.cells[0].prepend(badge);}badge.textContent='الصف '+(index+1)+' — '+label;}
+ }
+ if(!bound&&editorRows.length)panel.querySelector('.batch-progress-summary').textContent+=' الترقيم يخص الدفعة المعتمدة؛ لم تُلوّن مسودة غير مرتبطة بها.';
+}
+document.addEventListener('input',event=>{if(!grantId&&event.target.closest('#batch-editor')){const panel=document.querySelector('#batch-row-status-panel');if(panel)panel.hidden=true;}});
+
 const BATCH_STATUS_POLL_MS=4000;
 async function waitForSameBatch_(id){
  for(let poll=0;poll<100;poll++){
-  const state=await call('directConnection.batch.status',{id});
+  const state=await call('directConnection.batch.status',{id});showBatchProgress_(state);
   statusBox.textContent='تم تأكيد '+state.processedRows+' من '+state.totalRows+' صف.'+(state.busy?' الخادم يستكمل نفس الدفعة؛ يجري التحقق تلقائيًا دون إرسال مكرر.':'');
   if(state.complete||!state.busy)return state;
   await new Promise(resolve=>setTimeout(resolve,BATCH_STATUS_POLL_MS));
@@ -1459,7 +1478,7 @@ execute.onclick=async()=>{
   statusBox.textContent='اكتمل تسجيل '+result.results.length+' حركة. جارٍ فحص القيود النهائي، ولن يعاد تسجيلها.';
   const verification=await call('directConnection.batch.verify',{id:grantId,expectedCount:result.results.length});
   if(!verification?.ok)throw Error('الحركات مسجلة لكن المطابقة النهائية تحتاج مراجعة؛ لا تعِد إرسالها كدفعة جديدة.');
-  finishBatch(result.results);
+  finishBatch(result.results);const completedProgress=document.querySelector('#batch-row-status-panel details');if(completedProgress)completedProgress.open=false;
  }catch(error){statusBox.textContent=batchFailure(error)+' معرّف الدفعة محفوظ؛ الزر يتابع نفس الدفعة فقط.';execute.textContent='متابعة حالة نفس الدفعة';execute.disabled=error.code==='DIRECT_APPROVAL_EXPIRED';}
 };
 const requestedBatchId=(()=>{
