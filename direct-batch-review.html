@@ -602,6 +602,9 @@ function classifyBatchMovement(text, movementTypes){
   if(returns)return returns.id;
   if(has(/(?:^| )مرتجع(?: |$)/u)&&has(/(?:^| )(?:كاش|نقدي|cash)(?: |$)/u))return 'UNLINKED_PURCHASE_RETURN';
   if(has(/(?:^| )مرتجع(?: |$)/u))return '';
+  if(has(/(?:^| )(?:سداد|تسديد|رد) سلفه(?: |$)/u))return 'EMPLOYEE_LOAN_REPAYMENT';
+  if(has(/(?:^| )سلفه(?: |$)/u))return 'EMPLOYEE_LOAN';
+  if(has(/(?:^| )(?:مرتب|مرتبات|راتب|رواتب|salary|payroll)(?: |$)/u))return has(/(?:^| )شريك(?: |$)/u)?'':'PAYROLL_PAYMENT';
   if(has(/(?:^| )(?:اعلانات|اعلان|دعايه)(?: |$)/u))return 'OPERATING_EXPENSE';
   const design=has(/(?:^| )(?:التصميم|تصميم|تصميمات|التصميمات|ديزاين|ديزين|design)(?: |$)/u);
   const incoming=has(/(?:^| )(?:استلمنا|استلمت|استلام مبلغ|تحصيل|تم التحصيل|وصلنا|قبضنا)(?: |$)/u);
@@ -739,7 +742,7 @@ async function addRow(draft={}){
   const body=document.querySelector('#rows tbody');
   if(body.rows.length>=MAX_BATCH_ROWS)throw Error('الحد الأقصى '+MAX_BATCH_ROWS+' حركة للدفعة.');
   const row=body.insertRow();
-  const labels={expenseItemId:'بند المصروف التشغيلي',transactionDate:'التاريخ',type:'نوع الحركة',clientId:'العميل',projectId:'المشروع',partyId:'المورد',finishItemId:'البند',agreementId:'الاتفاق',amount:'المبلغ',paymentMethod:'طريقة الدفع',accountId:'الحساب',description:'البيان',notes:'الملاحظات',companyBears:'على حساب الشركة'};
+  const labels={employeeId:'الموظف / الشريك',expenseItemId:'بند المصروف التشغيلي',transactionDate:'التاريخ',type:'نوع الحركة',clientId:'العميل',projectId:'المشروع',partyId:'المورد',finishItemId:'البند',agreementId:'الاتفاق',amount:'المبلغ',paymentMethod:'طريقة الدفع',accountId:'الحساب',description:'البيان',notes:'الملاحظات',companyBears:'على حساب الشركة'};
   const optional=new Map();
   const put=(name,input)=>{
     input.name=name;
@@ -791,7 +794,7 @@ async function addRow(draft={}){
     const wrapper=document.createElement('label'),input=picker(items,id);
     wrapper.textContent=label;input.name=name;wrapper.append(input);detailFields.append(wrapper);return input;
   }
-  const employee=extraPicker('employeeId','الموظف / الشريك',lookups.employees,'معرف الموظف');
+  const employee=put('employeeId',picker(lookups.employees,'معرف الموظف',x=>[x['الاسم العربي'],x['الاسم الإنجليزي']].filter(Boolean).join(' — ')));employee.setAttribute('aria-label','الموظف / الشريك');
   const expense=put('expenseItemId',picker(lookups.expenseItems,'معرف بند المصروف'));
   const target=extraPicker('transferTargetId','الحساب المستلم للتحويل',lookups.cashAccounts,'معرف الحساب النقدي');
   const original=extraPicker('originalId','الحركة الأصلية',[],'id');
@@ -834,7 +837,7 @@ async function addRow(draft={}){
     payment.disabled=account.disabled=creditReturn||['CUSTOMER_DIRECT_PAYMENT','PROJECT_INVOICE','PURCHASE_RETURN_CREDIT'].includes(type.value);
     payment.required=account.required=!payment.disabled;
     employee.disabled=!['EMPLOYEE_LOAN','EMPLOYEE_LOAN_REPAYMENT','PAYROLL_PAYMENT','PARTNER_WITHDRAWAL','PARTNER_DEPOSIT'].includes(type.value);
-    employee.required=!employee.disabled;
+    employee.required=!employee.disabled;employee.closest('td').hidden=employee.disabled;
     expense.disabled=type.value!=='OPERATING_EXPENSE';expense.required=!expense.disabled;
     for(const field of [party,agreement,finish,expense])field.closest('td').hidden=field.disabled;
     target.disabled=type.value!=='INTERNAL_TRANSFER';target.required=!target.disabled;
@@ -932,6 +935,8 @@ async function addRow(draft={}){
     const learned=matchBatchLearning(draft.description??draft.text);
     const suggestedType=baseline||learned?.type||(matchedProject&&draft.amount?'PROJECT_EXPENSE':'');
     if([...type.options].some(option=>option.value===suggestedType)){type.value=suggestedType;type.onchange()}
+    const matchedEmployee=findBatchMatch(matchText,lookups.employees,'معرف الموظف',names);
+    if(matchedEmployee&&!employee.disabled)employee.value=matchedEmployee['معرف الموظف'];
     const clientId=matchedProject?.['معرف العميل']||matchedClient?.['معرف العميل'];
     if(clientId&&!client.disabled){client.value=clientId;client.onchange()}
     if(matchedProject&&!project.disabled){project.value=matchedProject['معرف المشروع'];project.onchange()}
