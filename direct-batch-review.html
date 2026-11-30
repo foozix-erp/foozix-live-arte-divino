@@ -793,6 +793,7 @@ async function addRow(draft={}){
     const selectedType=type.value;
     const linked=linkedReturnTypes.includes(selectedType);
     const paired=selectedType==='UNLINKED_PURCHASE_RETURN';
+    const allocationWasDisabled=charge.disabled;
     for(const input of details.querySelectorAll('input'))input.disabled=paired;
     if(paired&&!['CASH','CREDIT'].includes(unlinkedKind.value))unlinkedKind.value='CASH';
     unlinkedKind.disabled=!paired;unlinkedKind.required=paired;unlinkedKind.closest('label').hidden=!paired;
@@ -823,7 +824,7 @@ async function addRow(draft={}){
     for(const field of [party,agreement,finish,expense])field.closest('td').hidden=field.disabled;
     target.disabled=type.value!=='INTERNAL_TRANSFER';target.required=!target.disabled;
     assetLocation.disabled=type.value!=='FIXED_ASSET_PURCHASE';
-    const chargeWasDisabled=charge.disabled;
+    const chargeWasDisabled=allocationWasDisabled;
     charge.disabled=company.disabled=!['PROJECT_EXPENSE','CUSTOMER_DIRECT_PAYMENT'].includes(type.value);
     if(chargeWasDisabled&&!charge.disabled)charge.checked=true;
     original.required=linked;original.disabled=!linked;
