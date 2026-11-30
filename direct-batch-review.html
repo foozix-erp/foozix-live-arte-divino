@@ -580,6 +580,19 @@ function cleanBatchDescription(text,records,labels){
   return text.split('').map((ch,index)=>spans.some(([start,end])=>index>=start&&index<end)?' ':ch).join('')
     .replace(/\s+/g,' ').replace(/^[\s،,:؛/—–-]+|[\s،,:؛/—–-]+$/g,'').trim();
 }
+function batchPartyPhonetic_(text){
+ const map={'ا':'a','ب':'b','ت':'t','ث':'th','ج':'g','ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'k','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'w','ي':'y','ء':''};
+ return normalizeBatchSearch(text).replace(/[\u0621-\u064a]/g,c=>map[c]??c).replace(/ph/g,'f').replace(/q/g,'k').replace(/[aeiouyw\s]/g,'').replace(/(.)\1+/g,'$1');
+}
+function batchPartyMatch_(text,parties,finishItemId){
+ const cue=normalizeBatchSearch(text).match(/(?:^| )(?:لل|ال|ل ?)?(?:مورد|مقاول) (.+)$/u);if(!cue)return undefined;
+ const words=cue[1].split(' ').slice(0,4),keys=words.map((_,i)=>batchPartyPhonetic_(words.slice(0,i+1).join(' ')));
+ let candidates=(parties||[]).map(p=>{let score=0;for(const name of [p['الاسم العربي'],p['الاسم الإنجليزي'],p['الاسم']].filter(Boolean)){const parts=normalizeBatchSearch(name).split(' ');for(let n=1;n<=Math.min(3,parts.length);n++){const key=batchPartyPhonetic_(parts.slice(0,n).join(' '));if(key.length>=3&&keys.includes(key))score=Math.max(score,key.length);}}return {p,score};}).filter(x=>x.score>0);
+ if(!candidates.length)return undefined;
+ const best=Math.max(...candidates.map(x=>x.score));candidates=candidates.filter(x=>x.score===best);
+ if(candidates.length>1&&finishItemId){const compatible=candidates.filter(({p})=>{try{const raw=p['قدرات العمل'],caps=Array.isArray(raw)?raw:JSON.parse(raw||'[]');return caps.some(x=>String(x.finishItemId)===String(finishItemId));}catch{return false;}});if(compatible.length)candidates=compatible;}
+ return candidates.length===1?candidates[0].p:undefined;
+}
 function classifyBatchMovement(text, movementTypes){
   const normalized=normalizeBatchSearch(text);
   const has=pattern=>pattern.test(normalized);
@@ -608,6 +621,8 @@ function batchFinishItem(text, items){
     normalized&&normalizeBatchSearch(item[name])===normalized));
   if(exact.length)return exact.length===1?exact[0]:undefined;
   const rules=[
+    [/(?:تركيب|مصنعيه|مصنعيات).*(?:نوافير|نافوره)/u,/^اعمال تنسيق المواقع مصنعيات$/u],
+    [/(?:نوافير|نافوره)/u,/^اعمال تنسيق المواقع مشتريات$/u],
     [/مبيض|محاره/u,/^اعمال المحاره مصنعيات$/u],
     [/حوض|ستانلس/u,/^اعمال السباكه مشتريات$/u],
     [/^(?!.*(?:مون|مشتريات|خامات|جوتن|فاتوره)).*(?:^| )(?:نقاش|نقاشه)(?: |$)/u,/^اعمال الدهانات مصنعيات$/u],
@@ -935,8 +950,6 @@ async function addRow(draft={}){
       company.checked=true;
       company.onchange();
     }
-    const matchedParty=findBatchMatch(draft.text,lookups.parties,'معرف الطرف',names);
-    if(matchedParty&&!party.disabled){party.value=matchedParty['معرف الطرف'];party.onchange()}
     const matchedItem=batchFinishItem(matchText,lookups.finishItems);
     if(type.value==='OPERATING_EXPENSE'){
       const hiring=/توظيف|تعيين|وظايف/u.test(normalizeBatchSearch(draft.text));
@@ -948,6 +961,8 @@ async function addRow(draft={}){
       const suggestedItem=learnedItem||matchedItem?.['معرف البند'];
       if([...finish.options].some(option=>option.value===suggestedItem))finish.value=suggestedItem;
     }
+    const matchedParty=findBatchMatch(draft.text,lookups.parties,'معرف الطرف',names)||batchPartyMatch_(draft.text,lookups.parties,finish.value);
+    if(matchedParty&&!party.disabled){party.value=matchedParty['معرف الطرف'];party.onchange()}
     const learning=document.createElement('div');
     learning.className='learning-controls';
     const phrase=document.createElement('input');
