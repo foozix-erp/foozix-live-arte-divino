@@ -1433,29 +1433,34 @@ function finishBatch(results){
   for(const row of results){const item=document.createElement('li');item.textContent='الحركة '+row.transactionId+'، القيد '+row.journalId;list.append(item)}
   preview.replaceChildren(receipt);document.querySelector('#source-text').focus();
 }
+const BATCH_STATUS_POLL_MS=4000;
+async function waitForSameBatch_(id){
+ for(let poll=0;poll<100;poll++){
+  const state=await call('directConnection.batch.status',{id});
+  statusBox.textContent='تم تأكيد '+state.processedRows+' من '+state.totalRows+' صف.'+(state.busy?' الخادم يستكمل نفس الدفعة؛ يجري التحقق تلقائيًا دون إرسال مكرر.':'');
+  if(state.complete||!state.busy)return state;
+  await new Promise(resolve=>setTimeout(resolve,BATCH_STATUS_POLL_MS));
+ }
+ const error=Error('الخادم ما زال ينفذ نفس الدفعة. المسودة ومعرّفها محفوظان؛ تابع نفس الدفعة لاحقًا ولا تنشئ دفعة بديلة.');error.code='DIRECT_BATCH_IN_PROGRESS';throw error;
+}
 execute.onclick=async()=>{
-  if(!grantId)return;
-  execute.disabled=true;
-  try{sessionStorage.setItem(batchAttemptKey,grantId)}catch{}
-  statusBox.textContent='جارٍ تسجيل الدفعة. استنى تأكيد الخادم قبل إعادة الإرسال.';
-  try{
-    let result;
-    let previous=0;
-    for(let step=0;step<MAX_BATCH_ROWS;step++){
-      result=await call('directConnection.execute',{id:grantId,chunked:true});
-      if(result?.complete)break;
-      const {processedRows,totalRows}=result||{};
-      if(!Number.isInteger(processedRows)||!Number.isInteger(totalRows)||
-        processedRows<=previous||processedRows>=totalRows||totalRows>MAX_BATCH_ROWS)break;
-      previous=processedRows;
-      statusBox.textContent='اتأكد تسجيل '+processedRows+' من '+totalRows+' صف. جارٍ استكمال نفس الدفعة…';
-    }
-    if(!result.complete||!Array.isArray(result.results)||!result.results.length||result.results.some(row=>!row.transactionId||!row.journalId))throw Error('الخادم لم يرجع أرقام الحركات والقيود لتأكيد التسجيل.');
-    await call('directConnection.batch.repairNarratives',{id:grantId});
-    const verification=await call('directConnection.batch.verify',{id:grantId,expectedCount:result.results.length});
-    if(!verification?.ok)throw Error('اكتمل التسجيل لكن فشل فحص المطابقة النهائي. لا تعِد إرسال الدفعة.');
-    finishBatch(result.results);
-  }catch(error){statusBox.textContent=batchFailure(error)+' لو هتعيد المحاولة استخدم نفس الدفعة من الزر هنا.';execute.textContent='إعادة محاولة نفس الدفعة';execute.disabled=error.code==='DIRECT_APPROVAL_EXPIRED'}
+ if(!grantId||execute.disabled)return;execute.disabled=true;controls.disabled=true;approve.disabled=true;
+ try{sessionStorage.setItem(batchAttemptKey,grantId)}catch{}
+ try{
+  let result=await waitForSameBatch_(grantId);
+  for(let step=0;!result.complete&&step<MAX_BATCH_ROWS*3;step++){
+   if(result.expired){const error=Error('انتهت مدة الاعتماد. لا تنشئ دفعة جديدة؛ استخدم استئناف نفس الدفعة بعد مراجعة حالتها.');error.code='DIRECT_APPROVAL_EXPIRED';throw error;}
+   statusBox.textContent='تم تأكيد '+result.processedRows+' من '+result.totalRows+' صف. جارٍ تسجيل الصف التالي بنفس معرّف الدفعة…';
+   try{result=await call('directConnection.execute',{id:grantId,chunked:true});}
+   catch(error){if(!['BATCH_CONNECTION_TIMEOUT','DIRECT_BATCH_IN_PROGRESS'].includes(error.code)&&!['TypeError','AbortError'].includes(error.name)&&!/fetch|network|connection/i.test(error.message||''))throw error;statusBox.textContent='انقطع الرد؛ يجري التحقق من نفس الدفعة تلقائيًا قبل أي محاولة أخرى.';}
+   result=await waitForSameBatch_(grantId);
+  }
+  if(!result.complete||!Array.isArray(result.results)||!result.results.length||result.results.some(row=>!row.transactionId||!row.journalId))throw Error('لم يكتمل تأكيد كل الصفوف بعد؛ معرّف نفس الدفعة محفوظ.');
+  statusBox.textContent='اكتمل تسجيل '+result.results.length+' حركة. جارٍ فحص القيود النهائي، ولن يعاد تسجيلها.';
+  const verification=await call('directConnection.batch.verify',{id:grantId,expectedCount:result.results.length});
+  if(!verification?.ok)throw Error('الحركات مسجلة لكن المطابقة النهائية تحتاج مراجعة؛ لا تعِد إرسالها كدفعة جديدة.');
+  finishBatch(result.results);
+ }catch(error){statusBox.textContent=batchFailure(error)+' معرّف الدفعة محفوظ؛ الزر يتابع نفس الدفعة فقط.';execute.textContent='متابعة حالة نفس الدفعة';execute.disabled=error.code==='DIRECT_APPROVAL_EXPIRED';}
 };
 const requestedBatchId=(()=>{
   const value=new URLSearchParams(location.search).get('resume')||'';
@@ -1465,9 +1470,12 @@ call('directConnection.lookups',{}).then(async data=>{
   lookups=data;configureBatchDraftScope_(data);await mountSharedPool_();const restored=await restoreBatchDraft();refreshSharedChoices_();
   try{grantId=requestedBatchId||sessionStorage.getItem(batchAttemptKey)||undefined}catch{grantId=requestedBatchId||undefined}
   if(grantId){
-    const resumed=await call('directConnection.batch.resume',{id:grantId});
-    file.disabled=true;execute.disabled=false;execute.textContent='متابعة نفس الدفعة';
-    statusBox.textContent='تم تأمين نفس الدفعة: '+resumed.saved+' مسجل و'+resumed.remaining+' متبقي. اضغط متابعة نفس الدفعة.';
+    file.disabled=true;controls.disabled=true;
+    let current;
+    try{current=await waitForSameBatch_(grantId);}catch(error){if(error.code!=='FORBIDDEN')throw error;await call('directConnection.batch.resume',{id:grantId});current=await waitForSameBatch_(grantId);}
+    if(current.expired&&!current.busy){await call('directConnection.batch.resume',{id:grantId});current=await waitForSameBatch_(grantId);}
+    execute.disabled=false;execute.textContent=current.complete?'فحص إيصال الدفعة المسجلة':'متابعة نفس الدفعة';
+    statusBox.textContent='تم تأكيد '+current.processedRows+' من '+current.totalRows+' صف؛ '+(current.complete?'كل الحركات مسجلة. اضغط فحص الإيصال.':'المتبقي '+(current.totalRows-current.processedRows)+'. اضغط متابعة نفس الدفعة دون إعادة إدخال النص.');
     return;
   }
   controls.disabled=false;
