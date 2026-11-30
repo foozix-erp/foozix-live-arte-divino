@@ -611,7 +611,7 @@ function batchFinishItem(text, items){
     [/مبيض|محاره/u,/^اعمال المحاره مصنعيات$/u],
     [/حوض|ستانلس/u,/^اعمال السباكه مشتريات$/u],
     [/^(?!.*(?:مون|مشتريات|خامات|جوتن|فاتوره)).*(?:^| )(?:نقاش|نقاشه)(?: |$)/u,/^اعمال الدهانات مصنعيات$/u],
-    [/(?:دف(?:عه|عات)|تركيب|مصنعيه|مصنعيات).*رخام|رخام.*(?:تلفزيون|تليفزيون|مكتبه|كونسول)/u,/^اعمال الرخام مصنعيات$/u],
+    [/(?:دف(?:عه|عات)|تركيب|مصنعيه|مصنعيات).*رخام|رخام.*(?:تلفزيون|تليفزيون|مكتبه|كونسول)/u,/^اعمال الرخام(?: والجرانيت والاحجار)? مصنعيات$/u],
     [/(?:ايجار|تاجير).*(?:مولد|براويطه|هيلتي|معده|معدات|ادوات)/u,/^ايجار معدات وادوات$/u],
     [/(?:^| )نقل(?: |$)/u,/^النقل مون وخامات وتشوين$/u],
     [/(?:بناء|طوبه|طوب|كانات|يوميه عامل تشو(?:ي|ب)ن طوب)/u,/^اعمال البناء مصنعيات$/u],
@@ -619,7 +619,7 @@ function batchFinishItem(text, items){
     [/(?:عزل حمامات|عزل.*مغسله)/u,/^اعمال العزل المائي مصنعيات$/u],
     [/(?:مون محاره|زوايا? فرسبيكو|زوي فرسبيكو|اديبوند.*محاره)/u,/^اعمال البناء مشتريات المون والخامات$/u],
     [/(?:جيبسوم بورد|جبسوم بورد)/u,/^اعمال الجبسوم بورد/u],
-    [/(?:مصنعيه|مصنعيات).*رخام/u,/^اعمال الرخام مصنعيات$/u],
+    [/(?:مصنعيه|مصنعيات).*رخام/u,/^اعمال الرخام(?: والجرانيت والاحجار)? مصنعيات$/u],
     [/(?:مون تغليف).*(?:نجاره|نجارين)/u,/^اعمال النجاره$/u],
     [/(?:سيراميك حمامات|ماده لزق|ماده لصق|كاده لزق|سقيه).*(?:سيراميك|جولز|هشام|بالم|$)/u,/^اعمال السيراميك مشتريات$/u],
     [/(?:اديبوند|مون).*(?:رخام)/u,/^اعمال الرخام والجرانيت والاحجار مشتريات$/u],
@@ -793,6 +793,7 @@ async function addRow(draft={}){
     const selectedType=type.value;
     const linked=linkedReturnTypes.includes(selectedType);
     const paired=selectedType==='UNLINKED_PURCHASE_RETURN';
+    for(const input of details.querySelectorAll('input'))input.disabled=paired;
     if(paired&&!['CASH','CREDIT'].includes(unlinkedKind.value))unlinkedKind.value='CASH';
     unlinkedKind.disabled=!paired;unlinkedKind.required=paired;unlinkedKind.closest('label').hidden=!paired;
     const creditReturn=paired&&unlinkedKind.value==='CREDIT';
@@ -826,7 +827,6 @@ async function addRow(draft={}){
     charge.disabled=company.disabled=!['PROJECT_EXPENSE','CUSTOMER_DIRECT_PAYMENT'].includes(type.value);
     if(chargeWasDisabled&&!charge.disabled)charge.checked=true;
     original.required=linked;original.disabled=!linked;
-    for(const input of details.querySelectorAll('input'))input.disabled=paired;
     evidence.disabled=false;draftIdentity.disabled=false;sharedIds.disabled=false;
     row.querySelector('[name=notes]').disabled=paired;
     for(const input of row.querySelectorAll('input,select')){
@@ -937,7 +937,11 @@ async function addRow(draft={}){
     const matchedParty=findBatchMatch(draft.text,lookups.parties,'معرف الطرف',names);
     if(matchedParty&&!party.disabled){party.value=matchedParty['معرف الطرف'];party.onchange()}
     const matchedItem=batchFinishItem(matchText,lookups.finishItems);
-    if(type.value==='OPERATING_EXPENSE'){const expenseMatch=(lookups.expenseItems||[]).filter(x=>/اعلان|تسويق|دعايه/iu.test(normalizeBatchSearch(x['البند الفرعي']||'')));if(expenseMatch.length===1)expense.value=expenseMatch[0]['معرف بند المصروف'];}
+    if(type.value==='OPERATING_EXPENSE'){
+      const hiring=/توظيف|تعيين|وظايف/u.test(normalizeBatchSearch(draft.text));
+      const expenseMatch=(lookups.expenseItems||[]).filter(x=>hiring?/اعلان.*توظيف/u.test(normalizeBatchSearch(x['البند الفرعي']||'')):/^(?:دعايه و?اعلان|اعلانات|اعلان)$/u.test(normalizeBatchSearch(x['البند الفرعي']||'')));
+      if(expenseMatch.length===1)expense.value=expenseMatch[0]['معرف بند المصروف'];
+    }
     const learnedItem=learned?.type===type.value?learned.item:'';
     if(!finish.disabled){
       const suggestedItem=learnedItem||matchedItem?.['معرف البند'];
