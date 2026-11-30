@@ -593,6 +593,19 @@ function batchPartyMatch_(text,parties,finishItemId){
  if(candidates.length>1&&finishItemId){const compatible=candidates.filter(({p})=>{try{const raw=p['قدرات العمل'],caps=Array.isArray(raw)?raw:JSON.parse(raw||'[]');return caps.some(x=>String(x.finishItemId)===String(finishItemId));}catch{return false;}});if(compatible.length)candidates=compatible;}
  return candidates.length===1?candidates[0].p:undefined;
 }
+function batchEmployeeMatch_(text,employees){
+ const exact=findBatchMatch(text,employees,'معرف الموظف',['الاسم العربي','الاسم الإنجليزي','الاسم']);if(exact)return exact;
+ const words=normalizeBatchSearch(text).split(' '),matches=new Map();
+ for(const employee of employees||[]){
+  if(!employee['معرف الموظف'])continue;
+  for(const label of ['الاسم العربي','الاسم الإنجليزي','الاسم']){
+   const name=normalizeBatchSearch(employee[label]).split(' ').filter(Boolean);if(name.length<2)continue;
+   const key=batchPartyPhonetic_(name.join(' '));if(key.length<5)continue;
+   for(let start=0;start+name.length<=words.length;start++)if(batchPartyPhonetic_(words.slice(start,start+name.length).join(' '))===key)matches.set(employee['معرف الموظف'],employee);
+  }
+ }
+ return matches.size===1?matches.values().next().value:undefined;
+}
 function classifyBatchMovement(text, movementTypes){
   const normalized=normalizeBatchSearch(text);
   const has=pattern=>pattern.test(normalized);
@@ -935,7 +948,7 @@ async function addRow(draft={}){
     const learned=matchBatchLearning(draft.description??draft.text);
     const suggestedType=baseline||learned?.type||(matchedProject&&draft.amount?'PROJECT_EXPENSE':'');
     if([...type.options].some(option=>option.value===suggestedType)){type.value=suggestedType;type.onchange()}
-    const matchedEmployee=findBatchMatch(matchText,lookups.employees,'معرف الموظف',names);
+    const matchedEmployee=batchEmployeeMatch_(matchText,lookups.employees);
     if(matchedEmployee&&!employee.disabled)employee.value=matchedEmployee['معرف الموظف'];
     const clientId=matchedProject?.['معرف العميل']||matchedClient?.['معرف العميل'];
     if(clientId&&!client.disabled){client.value=clientId;client.onchange()}
