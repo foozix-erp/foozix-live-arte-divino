@@ -404,6 +404,7 @@ function invalidateApproval(){
   if(transactions)statusBox.textContent='المسودة اتعدلت. راجع الدفعة من جديد قبل الاعتماد.';
   transactions=undefined;grantId=undefined;previewFingerprint=undefined;approve.disabled=true;execute.disabled=true;execute.textContent=executeLabel;preview.replaceChildren();
 }
+function batchAgreementLabel_(a){const parties=lookups.parties||[],projects=lookups.projects||[],items=lookups.finishItems||[],agreements=lookups.agreements||[],ar=true;const party=parties.find(x=>String(x['معرف الطرف'])===String(a['معرف الطرف'])),project=projects.find(x=>String(x['معرف المشروع'])===String(a['معرف المشروع'])),item=items.find(x=>String(x['معرف البند'])===String(a['معرف بند التشطيب']));const name=r=>String(r?.['الاسم العربي']||r?.['الاسم الإنجليزي']||r?.['الاسم']||'');const raw=a['القيمة المعدلة'],value=raw!==''&&raw!=null?raw:a['القيمة الأصلية'],index=agreements.findIndex(x=>String(x['معرف الاتفاق'])===String(a['معرف الاتفاق']));return [name(party)||(ar?'مورد / مقاول غير متاح':'Unavailable supplier'),name(project)||(ar?'مشروع غير متاح':'Unavailable project'),name(item),a['الوصف'],value!==''&&value!=null&&Number.isFinite(Number(value))?Number(value).toLocaleString('en-US',{maximumFractionDigits:2})+' '+(a['العملة']||'EGP'):'',ar?'اتفاق '+(index+1):'Agreement '+(index+1)].filter(Boolean).join(' — ');}
 function picker(rows,id,label){
   const select=document.createElement('select');
   select.add(new Option('اختيار…',''));
@@ -927,12 +928,13 @@ async function addRow(draft={}){
   const detailCell=row.insertCell();detailCell.className='row-details';detailCell.append(details);
   remove.onclick=()=>{batchEvidencePicker_.clearDraft(evidence).catch(()=>{});row.remove();invalidateApproval();saveBatchDraft()};
   function agreements(){
-    agreement.replaceChildren(new Option('اختيار…',''));
+    const selected=agreement.value;agreement.replaceChildren(new Option('اختيار…',''));
     for(const item of lookups.agreements||[]){
       if(item['الحالة']==='ACTIVE'&&item['معرف المشروع']===project.value&&item['معرف الطرف']===party.value){
-        agreement.add(new Option(item['الوصف']||item['معرف الاتفاق'],item['معرف الاتفاق']));
+        agreement.add(new Option(batchAgreementLabel_(item),item['معرف الاتفاق']));
       }
     }
+    agreement.value=[...agreement.options].some(x=>x.value===selected)?selected:'';
   }
   client.onchange=()=>{
     project.replaceChildren(...picker((lookups.projects||[]).filter(p=>!client.value||p['معرف العميل']===client.value),'معرف المشروع').options);
