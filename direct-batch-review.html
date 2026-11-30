@@ -1462,11 +1462,13 @@ async function waitForSameBatch_(id){
  }
  const error=Error('الخادم ما زال ينفذ نفس الدفعة. المسودة ومعرّفها محفوظان؛ تابع نفس الدفعة لاحقًا ولا تنشئ دفعة بديلة.');error.code='DIRECT_BATCH_IN_PROGRESS';throw error;
 }
+let batchResumeRenewedFor_='';
+async function renewSameBatchWindow_(current){if(!current.complete&&!current.busy&&batchResumeRenewedFor_!==grantId){await call('directConnection.batch.resume',{id:grantId});batchResumeRenewedFor_=grantId;return await waitForSameBatch_(grantId);}return current;}
 execute.onclick=async()=>{
  if(!grantId||execute.disabled)return;execute.disabled=true;controls.disabled=true;approve.disabled=true;
  try{sessionStorage.setItem(batchAttemptKey,grantId)}catch{}
  try{
-  let result=await waitForSameBatch_(grantId);
+  let result=await renewSameBatchWindow_(await waitForSameBatch_(grantId));
   for(let step=0;!result.complete&&step<MAX_BATCH_ROWS*3;step++){
    if(result.expired){const error=Error('انتهت مدة الاعتماد. لا تنشئ دفعة جديدة؛ استخدم استئناف نفس الدفعة بعد مراجعة حالتها.');error.code='DIRECT_APPROVAL_EXPIRED';throw error;}
    statusBox.textContent='تم تأكيد '+result.processedRows+' من '+result.totalRows+' صف. جارٍ تسجيل الصف التالي بنفس معرّف الدفعة…';
@@ -1493,7 +1495,7 @@ call('directConnection.lookups',{}).then(async data=>{
     file.disabled=true;controls.disabled=true;
     let current;
     try{current=await waitForSameBatch_(grantId);}catch(error){if(error.code!=='FORBIDDEN')throw error;await call('directConnection.batch.resume',{id:grantId});current=await waitForSameBatch_(grantId);}
-    if(current.expired&&!current.busy){await call('directConnection.batch.resume',{id:grantId});current=await waitForSameBatch_(grantId);}
+    current=await renewSameBatchWindow_(current);
     execute.disabled=false;execute.textContent=current.complete?'فحص إيصال الدفعة المسجلة':'متابعة نفس الدفعة';
     statusBox.textContent='تم تأكيد '+current.processedRows+' من '+current.totalRows+' صف؛ '+(current.complete?'كل الحركات مسجلة. اضغط فحص الإيصال.':'المتبقي '+(current.totalRows-current.processedRows)+'. اضغط متابعة نفس الدفعة دون إعادة إدخال النص.');
     return;
