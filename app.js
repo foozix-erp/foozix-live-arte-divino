@@ -257,8 +257,8 @@ function auditView(){const items=state.data.audit||[];return `<h1>${t('audit')}<
 function settings(){const backups=state.data.backups||[],a=state.data.automationStatus||{},b=a.backup||{},al=a.alerts||{};const status=x=>x?state.lang==='ar'?'مفعّل':'Enabled':state.lang==='ar'?'متوقف':'Disabled';return `<h1>${t('settings')}</h1><div class="grid"><article class="card"><b>${state.lang==='ar'?'النسخ الاحتياطي التلقائي':'Automatic backup'}</b><strong>${status(b.enabled)}</strong><small>${state.lang==='ar'?'الجدول':'Schedule'}: ${esc(b.schedule||'02:00')} — ${state.lang==='ar'?'آخر تشغيل':'Last run'}: ${esc(b.lastRun||'—')} ${esc(b.lastStatus||'')}</small></article><article class="card"><b>${state.lang==='ar'?'فحص التنبيهات':'Alert checks'}</b><strong>${status(al.enabled)}</strong><small>${state.lang==='ar'?'الجدول':'Schedule'}: ${esc(al.schedule||'EVERY_HOUR')} — ${state.lang==='ar'?'آخر تشغيل':'Last run'}: ${esc(al.lastRun||'—')}</small></article></div><div class="panel"><div class="actions"><button id="driveSetup" class="primary">${state.lang==='ar'?'تهيئة مجلدات المستندات':'Set up document folders'}</button><button id="backupNow" class="primary">${state.lang==='ar'?'إنشاء نسخة احتياطية الآن':'Create backup now'}</button><button id="backupSchedule" class="secondary">${state.lang==='ar'?'تفعيل النسخ اليومي الساعة 2 صباحًا':'Enable daily backup at 2 AM'}</button><button id="backupDisable" class="secondary">${state.lang==='ar'?'إيقاف النسخ اليومي':'Disable daily backup'}</button><button id="alertSchedule" class="secondary">${state.lang==='ar'?'تفعيل فحص التنبيهات كل ساعة':'Enable hourly alert checks'}</button><button id="alertDisable" class="secondary">${state.lang==='ar'?'إيقاف فحص التنبيهات':'Disable alert checks'}</button></div></div><div class="panel"><h2>${state.lang==='ar'?'استعادة نسخة احتياطية':'Restore a backup'}</h2><p>${state.lang==='ar'?'الاستعادة تنشئ نسخة أمان تلقائيًا أولًا، وهي متاحة للمالك التقني فقط.':'A safety backup is created automatically first. Only the technical owner can restore.'}</p><div class="form-grid"><label class="field">${state.lang==='ar'?'معرف النسخة':'Backup ID'}<select id="restoreBackupId"><option value=""></option>${backups.filter(x=>x['الحالة']==='SUCCESS').map(x=>`<option value="${esc(x['معرف النسخة'])}">${esc(x['بدأ في'])} — ${esc(x['معرف النسخة'])}</option>`).join('')}</select></label><label class="field">${state.lang==='ar'?'اكتب RESTORE للتأكيد':'Type RESTORE to confirm'}<input id="restoreConfirm"></label></div><button id="restoreBackup" class="secondary">${state.lang==='ar'?'استعادة النسخة المحددة':'Restore selected backup'}</button></div>${table(backups)}`}
 function projectFundingUsage_(p){const paid=Number(p.totalClientFunding??p.receipts),available=Number(p.availableClientFunds);return paid>0&&Number.isFinite(available)?Math.max(0,Math.round((paid-available)/paid*100)):null}
 function projectStatusLabel_(p){if(p.designOnly)return state.lang==='ar'?'تصميم فقط':'Design only';if(Number(p.designReceipts||0)||Number(p.designExpenses||0))return state.lang==='ar'?'تنفيذ + تصميم':'Execution + design';return state.lang==='ar'?'تنفيذ':'Execution'}
-function projectMetric_(label,value,tone,extra=''){return `<div class="project-metric ${tone}"><span>${label}</span><strong>${money(value)}</strong>${extra}</div>`}
-function projectSummaryTable_(projects){if(!projects.length)return `<div class="empty">${t('none')}</div>`;const ar=state.lang==='ar';return `<div class="project-summary-list">${projects.map((p,index)=>{const usage=projectFundingUsage_(p),tone=usage===null?'neutral':usage>=100?'danger':usage>=80?'warning':'ok',name=p['الاسم العربي']||p['الاسم الإنجليزي']||p['معرف المشروع'],status=projectStatusLabel_(p),credit=Number(p.clientCredit||0),outstanding=Number(p.outstanding||0);return `<article class="project-finance-row ${p.designOnly?'is-design-only':''}"><div class="project-finance-main"><div class="project-identity"><span class="project-index">${index+1}</span><div><b>${esc(name)}</b><small>${esc(status)}</small></div></div><div class="funding-usage ${tone}" aria-label="${ar?'استهلاك تمويل العميل':'Client-funds usage'}"><b>${usage===null?(ar?'بدون تمويل':'No funding'):usage+'%'}</b><span><i style="width:${Math.min(100,Number(usage)||0)}%"></i></span><small>${ar?'استهلاك التمويل':'Funding usage'}</small></div>${projectMetric_(ar?'قيمة أعمال التنفيذ':'Execution value',p.clientValue,'execution')}${projectMetric_(ar?'إجمالي تمويل التنفيذ':'Execution funding',p.totalClientFunding,'funding')}${projectMetric_(ar?'مصروفات التنفيذ':'Execution expenses',p.expenses,'expense')}${projectMetric_(outstanding>0?(ar?'مطلوب من العميل':'Due from client'):(credit>0?(ar?'رصيد زائد للعميل':'Client credit'):(ar?'الحساب متوازن':'Balanced')),outstanding||credit,'balance',`<em class="metric-state ${outstanding>0?'due':credit>0?'credit':'settled'}">${outstanding>0?(ar?'مطلوب':'Due'):credit>0?(ar?'دائن':'Credit'):(ar?'مغلق':'Settled')}</em>`)}<button class="project-detail-toggle" type="button" aria-expanded="false" aria-controls="project-detail-${index}">${ar?'التفاصيل':'Details'} <span>⌄</span></button></div><div class="project-finance-detail" id="project-detail-${index}" hidden>${projectMetric_(ar?'تحصيلات التنفيذ في حسابات الشركة':'Execution receipts to company',p.receipts,'funding')}${projectMetric_(ar?'دفعات تنفيذ مباشرة من العميل':'Direct execution payments',p.directClientPayments,'funding')}${projectMetric_(ar?'النسبة المستحقة':'Due markup',p.percentageDue,'markup')}${projectMetric_(ar?'النسبة المحصلة':'Collected markup',p.markupCollected,'markup')}${projectMetric_(ar?'المتبقي من النسبة':'Uncollected markup',p.markupOutstanding,'markup')}${projectMetric_(ar?'رصيد تمويل التنفيذ المتاح':'Available execution funding',p.availableClientFunds,'available')}${projectMetric_(ar?'دفعات التصميم':'Design receipts',p.designReceipts,'design')}${projectMetric_(ar?'تكاليف التصميم':'Design costs',p.designExpenses,'design')}${projectMetric_(ar?'صافي حساب التصميم':'Design net',p.designNet,'design')}</div></article>`}).join('')}</div>`}
+function projectMetric_(label,value,tone,extra=''){return `<div class="project-metric ${tone}"><span>${label}</span><strong>${tone==='balance'?(value===null?'—':'<bdi dir="ltr">'+esc(money(value))+'</bdi>'):money(value)}</strong>${extra}</div>`}
+function projectSummaryTable_(projects){if(!projects.length)return `<div class="empty">${t('none')}</div>`;const ar=state.lang==='ar';return `<div class="project-summary-list">${projects.map((p,index)=>{const usage=projectFundingUsage_(p),tone=usage===null?'neutral':usage>=100?'danger':usage>=80?'warning':'ok',name=p['الاسم العربي']||p['الاسم الإنجليزي']||p['معرف المشروع'],status=projectStatusLabel_(p),balance=clientBalanceAmount_(p),credit=balance===null?0:Math.max(0,balance),outstanding=balance===null?0:Math.max(0,-balance);return `<article class="project-finance-row ${p.designOnly?'is-design-only':''}"><div class="project-finance-main"><div class="project-identity"><span class="project-index">${index+1}</span><div><b>${esc(name)}</b><small>${esc(status)}</small></div></div><div class="funding-usage ${tone}" aria-label="${ar?'استهلاك تمويل العميل':'Client-funds usage'}"><b>${usage===null?(ar?'بدون تمويل':'No funding'):usage+'%'}</b><span><i style="width:${Math.min(100,Number(usage)||0)}%"></i></span><small>${ar?'استهلاك التمويل':'Funding usage'}</small></div>${projectMetric_(ar?'قيمة أعمال التنفيذ':'Execution value',p.clientValue,'execution')}${projectMetric_(ar?'إجمالي تمويل التنفيذ':'Execution funding',p.totalClientFunding,'funding')}${projectMetric_(ar?'مصروفات التنفيذ':'Execution expenses',p.expenses,'expense')}${projectMetric_(clientBalanceLabel_(state.lang),clientBalanceAmount_(p),'balance',`<em class="metric-state ${outstanding>0?'due':credit>0?'credit':'settled'}">${balance===null?(ar?'غير متاح':'Unavailable'):outstanding>0?(ar?'مطلوب':'Due'):credit>0?(ar?'للعميل':'Credit'):(ar?'متوازن':'Balanced')}</em>`)}<button class="project-detail-toggle" type="button" aria-expanded="false" aria-controls="project-detail-${index}">${ar?'التفاصيل':'Details'} <span>⌄</span></button></div><div class="project-finance-detail" id="project-detail-${index}" hidden>${projectMetric_(ar?'تحصيلات التنفيذ في حسابات الشركة':'Execution receipts to company',p.receipts,'funding')}${projectMetric_(ar?'دفعات تنفيذ مباشرة من العميل':'Direct execution payments',p.directClientPayments,'funding')}${projectMetric_(ar?'النسبة المستحقة':'Due markup',p.percentageDue,'markup')}${projectMetric_(ar?'النسبة المحصلة':'Collected markup',p.markupCollected,'markup')}${projectMetric_(ar?'المتبقي من النسبة':'Uncollected markup',p.markupOutstanding,'markup')}${projectMetric_(ar?'رصيد تمويل التنفيذ المتاح':'Available execution funding',p.availableClientFunds,'available')}${projectMetric_(ar?'دفعات التصميم':'Design receipts',p.designReceipts,'design')}${projectMetric_(ar?'تكاليف التصميم':'Design costs',p.designExpenses,'design')}${projectMetric_(ar?'صافي حساب التصميم':'Design net',p.designNet,'design')}</div></article>`}).join('')}</div>`}
 function dashboardKpi_(label,value,tone,scope,help){return `<article class="card dashboard-kpi ${tone}"><span>${label}</span><small>${help||scope}</small><strong>${money(value)}</strong><em>${scope}</em></article>`}
 function dashboardMarkupTotals_(projects){
   const activeIds=new Set((projects||[]).map(x=>String(x['معرف المشروع']))),source=state.data.dashboardMarkupUsage||{};
@@ -286,7 +286,22 @@ function reportHeader_(title,subtitle){return `<header class="report-head"><div 
 function reportParty_(r){const p=r.project||{},c=r.client||{},ar=state.lang==='ar',clientName=ar?(c['الاسم العربي']||c['الاسم الإنجليزي']):(c['الاسم الإنجليزي']||c['الاسم العربي']),projectName=ar?(p['الاسم العربي']||p['الاسم الإنجليزي']):(p['الاسم الإنجليزي']||p['الاسم العربي']);return `<section class="report-party report-identity"><article class="report-identity-card"><span class="report-identity-label">${ar?'العميل':'Client'}</span><div class="report-identity-title"><h3>${esc(clientName||'—')}</h3><span class="report-code">${ar?'كود العميل':'Client code'}: ${esc(c['كود العميل']||'—')}</span></div><div class="report-identity-meta"><span><b>${ar?'الهاتف':'Phone'}:</b> ${esc(c['الهاتف']||'—')}</span><span><b>${ar?'العنوان':'Address'}:</b> ${esc(c['العنوان']||'—')}</span></div></article><article class="report-identity-card"><span class="report-identity-label">${ar?'المشروع':'Project'}</span><div class="report-identity-title"><h3>${esc(projectName||'—')}</h3><span class="report-code">${ar?'كود المشروع':'Project code'}: ${esc(p['كود المشروع']||'—')}</span></div><div class="report-identity-meta"><span><b>${ar?'موقع المشروع':'Project location'}:</b> ${esc(p['العنوان']||'—')}</span></div></article>${r.contractValue!==null&&Number(r.contractValue)>0?`<div class="report-contract"><b>${ar?'قيمة العقد':'Contract value'}:</b> ${money(r.contractValue)}</div>`:''}</section>`}
 function invoiceTable_(rows){return `<div class="report-table"><table><thead><tr><th>${state.lang==='ar'?'البند':'Item'}</th><th>${state.lang==='ar'?'عدد الحركات':'Entries'}</th><th>${state.lang==='ar'?'قيمة الأعمال':'Work value'}</th><th>${state.lang==='ar'?'قيمة النسبة':'Markup value'}</th><th>${state.lang==='ar'?'قيمة العميل':'Client value'}</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.nameAr)}${x.companyBears?`<small class="company-tag">${state.lang==='ar'?'على حساب الشركة':'Company account'}</small>`:''}</td><td>${esc(x.count)}</td><td>${x.companyBears?'0.00':money(x.amount)}</td><td>${x.companyBears?'0.00':money(x.percentageValue)}</td><td>${x.companyBears?'0.00':money(x.clientValue)}</td></tr>`).join('')}</tbody></table></div>`}
 function detailTable_(r){const rows=r.statement||[],special=(r.statement||[]).some(x=>!x.design&&!x.companyBears&&!['CUSTOMER_RECEIPT','CUSTOMER_REFUND'].includes(x.type)),hasNotes=rows.some(x=>String(x.notes||'').trim());return `<div class="report-table"><table><thead><tr><th>${state.lang==='ar'?'التاريخ':'Date'}</th><th>${state.lang==='ar'?'البند والبيان':'Item & description'}</th><th>${state.lang==='ar'?'الطرف':'Party'}</th>${hasNotes?`<th>${state.lang==='ar'?'الملاحظات':'Notes'}</th>`:''}<th>${state.lang==='ar'?'القيمة':'Amount'}</th>${special?`<th>${state.lang==='ar'?'النسبة المطبّقة على البند':'Applied item rate'}</th>`:''}<th>${state.lang==='ar'?'قيمة النسبة':'Markup value'}</th><th>${state.lang==='ar'?'قيمة العميل':'Client value'}</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(formatDateValue_(x.transactionDate))}</td><td><b>${esc(x.finishItem||'')}</b><br><small>${esc(x.description||'')}${x.companyBears?` · ${state.lang==='ar'?'على حساب الشركة':'Company account'}`:''}</small></td><td>${esc(x.party||'—')}</td>${hasNotes?`<td>${esc(x.notes||'—')}</td>`:''}<td>${x.type==='CUSTOMER_RECEIPT'?money(x.receipt):money(x.amount)}</td>${special?`<td>${(!x.companyBears&&!x.design&&!['CUSTOMER_RECEIPT','CUSTOMER_REFUND'].includes(x.type))?(Number(x.rate||0)*100).toFixed(2)+'%':'—'}</td>`:''}<td>${x.companyBears?'0.00':money(x.percentageValue)}</td><td>${x.companyBears?'0.00':money(x.clientValue)}</td></tr>`).join('')}</tbody></table></div>`}
-function reportOutput(r){const detail=state.data.reportMode==='detail',base=(Number(r.baseRate||0)*100).toFixed(2)+'%',title=detail?(state.lang==='ar'?'كشف حساب المشروع التفصيلي':'Detailed project statement'):(state.lang==='ar'?'فاتورة العميل - ملخص المشروع':'Client invoice - project summary'),balanceLabel=Number(r.remaining)>=0?(state.lang==='ar'?'المتبقي على العميل':'Client balance due'):(state.lang==='ar'?'رصيد زائد للعميل':'Client credit');return `<div id="reportOutput" class="formal-report">${reportHeader_(title,(state.lang==='ar'?'حتى تاريخ ':'As of ')+esc(r.asOfDate||''))}${reportParty_(r)}${designSummary_(r)}<div class="report-rate"><span>${state.lang==='ar'?'نسبة المشروع الأساسية':'Base project rate'}</span><strong>${esc(base)}</strong></div>${detail?`<div class="grid report-totals"><article class="card">${state.lang==='ar'?'إجمالي المصروفات حتى الآن':'Expenses to date'}<strong>${money(r.expenses)}</strong></article><article class="card">${state.lang==='ar'?'إجمالي قيمة النسبة المستحقة حتى الآن':'Total markup due to date'}<strong>${money(r.percentageDue)}</strong></article><article class="card">${state.lang==='ar'?'صافي دفعات العميل بعد المردود':'Net client receipts after refunds'}<strong>${money(r.receipts)}</strong></article><article class="card">${Number(r.availableBalance||0)<0?(state.lang==='ar'?'المطلوب من العميل':'Amount due from client'):(state.lang==='ar'?'الرصيد المتبقي للعميل':'Remaining client credit')}<strong>${money(Math.abs(Number(r.availableBalance||0)))}</strong></article></div>${detailTable_(r)}`:`${invoiceTable_(r.summary||[])}<div class="report-summary"><div><span>${state.lang==='ar'?'إجمالي قيمة الأعمال':'Total work value'}</span><strong>${money(r.workCost)}</strong></div>${Number(r.designValue||0)?`<div><span>${state.lang==='ar'?'قيمة التصميم - منفصلة عن النسبة':'Design value - excluded from markup'}</span><strong>${money(r.designValue)}</strong></div>`:''}<div><span>${state.lang==='ar'?'قيمة النسبة':'Markup value'}</span><strong>${money(r.invoiceMarkup)}</strong></div><div class="grand"><span>${state.lang==='ar'?'إجمالي المستحق':'Total due'}</span><strong>${money(r.total)}</strong></div><div><span>${state.lang==='ar'?'إجمالي المدفوع':'Total paid'}</span><strong>${money(r.receipts)}</strong></div><div class="grand"><span>${balanceLabel}</span><strong>${money(Math.abs(Number(r.remaining||0)))}</strong></div></div>`}<div class="report-note">${state.lang==='ar'?'أي نسبة خاصة تستبدل نسبة المشروع الأساسية على البند المحدد فقط. البنود التي تتحملها الشركة تظهر فقط دون إدراج قيمتها ضمن حسابات العميل.':'Any special rate replaces the base project rate for that item only. Company-account items are shown without inclusion in client calculations.'}</div><footer class="report-footer">${state.lang==='ar'?'صادر من نظام FOOZIX Live لشركة Arte Divino':'Generated by FOOZIX Live for Arte Divino'} · ${esc(String(r.generatedAt||'').slice(0,19))}</footer></div>`}
+// CANONICAL_SIGNED_CLIENT_BALANCE_V1
+// A balance is positive credit for the client and negative money owed by them.
+// Read the canonical signed amount; never relabel an absolute debt as a balance.
+function clientBalanceAmount_(record){
+  if(!record||typeof record!=='object')return null;
+  const parse=value=>!['number','string'].includes(typeof value)||String(value).trim()===''?null:Number.isFinite(Number(value))?Number(value):null;
+  for(const key of ['availableBalance','availableClientFunds','الرصيد المتاح المعتمد'])if(Object.prototype.hasOwnProperty.call(record,key))return parse(record[key]);
+  const credit=parse(record.clientCredit),due=parse(record.outstanding??record.remaining);
+  return credit!==null||due!==null?(credit||0)-(due||0):null;
+}
+function clientBalanceLabel_(language){return language==='ar'?'رصيد العميل':'Client balance';}
+
+function clientBalanceValueHtml_(record){const amount=clientBalanceAmount_(record);return amount===null?'—':'<bdi dir="ltr">'+esc(money(amount))+'</bdi>';}
+function clientBalanceHelp_(){return state.lang==='ar'?'الموجب رصيد للعميل، والسالب مبلغ مطلوب منه.':'Positive: client credit. Negative: amount owed by the client.';}
+
+function reportOutput(r){const detail=state.data.reportMode==='detail',base=(Number(r.baseRate||0)*100).toFixed(2)+'%',title=detail?(state.lang==='ar'?'كشف حساب المشروع التفصيلي':'Detailed project statement'):(state.lang==='ar'?'فاتورة العميل - ملخص المشروع':'Client invoice - project summary'),balanceLabel=clientBalanceLabel_(state.lang);return `<div id="reportOutput" class="formal-report">${reportHeader_(title,(state.lang==='ar'?'حتى تاريخ ':'As of ')+esc(r.asOfDate||''))}${reportParty_(r)}${designSummary_(r)}<div class="report-rate"><span>${state.lang==='ar'?'نسبة المشروع الأساسية':'Base project rate'}</span><strong>${esc(base)}</strong></div>${detail?`<div class="grid report-totals"><article class="card">${state.lang==='ar'?'إجمالي المصروفات حتى الآن':'Expenses to date'}<strong>${money(r.expenses)}</strong></article><article class="card">${state.lang==='ar'?'إجمالي قيمة النسبة المستحقة حتى الآن':'Total markup due to date'}<strong>${money(r.percentageDue)}</strong></article><article class="card">${state.lang==='ar'?'صافي دفعات العميل بعد المردود':'Net client receipts after refunds'}<strong>${money(r.receipts)}</strong></article><article class="card">${clientBalanceLabel_(state.lang)}<strong>${clientBalanceValueHtml_(r)}</strong><small>${clientBalanceHelp_()}</small></article></div>${detailTable_(r)}`:`${invoiceTable_(r.summary||[])}<div class="report-summary"><div><span>${state.lang==='ar'?'إجمالي قيمة الأعمال':'Total work value'}</span><strong>${money(r.workCost)}</strong></div>${Number(r.designValue||0)?`<div><span>${state.lang==='ar'?'قيمة التصميم - منفصلة عن النسبة':'Design value - excluded from markup'}</span><strong>${money(r.designValue)}</strong></div>`:''}<div><span>${state.lang==='ar'?'قيمة النسبة':'Markup value'}</span><strong>${money(r.invoiceMarkup)}</strong></div><div class="grand"><span>${state.lang==='ar'?'إجمالي المستحق':'Total due'}</span><strong>${money(r.total)}</strong></div><div><span>${state.lang==='ar'?'إجمالي المدفوع':'Total paid'}</span><strong>${money(r.receipts)}</strong></div><div class="grand"><span>${balanceLabel}</span><strong>${clientBalanceValueHtml_(r)}</strong><small>${clientBalanceHelp_()}</small></div></div>`}<div class="report-note">${state.lang==='ar'?'أي نسبة خاصة تستبدل نسبة المشروع الأساسية على البند المحدد فقط. البنود التي تتحملها الشركة تظهر فقط دون إدراج قيمتها ضمن حسابات العميل.':'Any special rate replaces the base project rate for that item only. Company-account items are shown without inclusion in client calculations.'}</div><footer class="report-footer">${state.lang==='ar'?'صادر من نظام FOOZIX Live لشركة Arte Divino':'Generated by FOOZIX Live for Arte Divino'} · ${esc(String(r.generatedAt||'').slice(0,19))}</footer></div>`}
 function liquidityGuard_(){const summary=state.data.projectFinancialSummary,closed=new Set(['FINANCIALLY_CLOSED','CLOSED','مغلق']),active=(summary?.active||[]).filter(p=>!closed.has(String(p['الحالة المالية']||'').trim().toUpperCase())),clientReserve=active.reduce((sum,p)=>sum+Math.max(0,Number(p.availableClientFunds||0)),0),agreements=state.data.agreements||[],vendorReserve=agreements.filter(a=>String(a['الحالة']||'ACTIVE')==='ACTIVE').reduce((sum,a)=>sum+Math.max(0,Number(a['القيمة المعدلة']||a['القيمة الأصلية']||0)-Number(a['قيمة الأعمال المعتمدة']||0)),0),employees=(state.data.employees||[]).filter(e=>String(e['الحالة']||'Active').toUpperCase()==='ACTIVE'&&String(e['كود الموظف']||'')!=='FOOZIX-OWNER'),basePayroll=employees.reduce((sum,e)=>sum+Number(e['الراتب الأساسي']||0),0),cyclePayroll=(state.data.payrollDetails||[]).reduce((sum,p)=>sum+Number(p['الصافي']||0),0),payrollReserve=Math.max(basePayroll,cyclePayroll),rentReserve=18700,total=clientReserve+vendorReserve+payrollReserve+rentReserve;return {clientReserve,vendorReserve,payrollReserve,rentReserve,total}}
 function finance(){const f=state.data.financeDashboard;if(!f)return `<h1>${t('finance')}</h1><div class="panel empty">${t('none')}</div>`;const typeName={BANK:['حساب بنكي','Bank account'],CASH:['خزنة / كاش','Cash vault'],CUSTODY:['عهدة نقدية','Cash custody'],WALLET:['محفظة إلكترونية','E-wallet']},accounts=f.balances||[],g=liquidityGuard_(),safe=Number(f.bookBalance||0)-g.total,month=String(f.generatedAt||new Date().toISOString()).slice(0,7);return `<h1>${t('finance')}</h1><div id="financeOutput" class="formal-report">${reportHeader_(state.lang==='ar'?'تقرير السيولة والأرصدة المالية':'Liquidity and financial balances',(state.lang==='ar'?'حتى ':'As of ')+esc(String(f.generatedAt||'').slice(0,10)))}<div class="finance-account-grid">${accounts.map(a=>`<article class="finance-account"><small>${state.lang==='ar'?(typeName[a.type]?.[0]||a.type):(typeName[a.type]?.[1]||a.type)}</small><h3>${esc(a.name)}</h3><strong>${money(a.balance)}</strong><span>${esc(a.currency||'EGP')} · ${state.lang==='ar'?'آخر تحديث':'Updated'} ${esc(String(a.lastUpdate||'—').slice(0,10))}</span></article>`).join('')}</div><div class="grid report-totals"><article class="card">${state.lang==='ar'?'الرصيد الدفتري':'Book balance'}<strong>${money(f.bookBalance)}</strong></article><article class="card">${state.lang==='ar'?'احتياطي أموال العملاء':'Client-funds reserve'}<strong>${money(g.clientReserve)}</strong></article><article class="card">${state.lang==='ar'?'التزامات الموردين المسجلة':'Recorded vendor commitments'}<strong>${money(g.vendorReserve)}</strong></article><article class="card">${state.lang==='ar'?`احتياطي مرتبات ${month}`:`${month} payroll reserve`}<strong>${money(g.payrollReserve)}</strong></article><article class="card">${state.lang==='ar'?`احتياطي إيجار ${month}`:`${month} rent reserve`}<strong>${money(g.rentReserve)}</strong></article><article class="card">${state.lang==='ar'?`الحد الأقصى للسحب لهذا الشهر (${month})`:`Maximum withdrawal for ${month}`}<strong>${money(safe)}</strong></article></div><div class="report-note">${state.lang==='ar'?'قد يظهر الحد الأقصى بالسالب لبيان العجز الحقيقي. الاحتياطيات الشهرية تُحسب مرة واحدة للشهر ولا تُضاعف المبالغ المدفوعة. الالتزامات الدورية الأخرى لا تدخل إلا بعد تسجيلها.':'The maximum may be negative to show the real shortfall. Monthly reserves are counted once and paid amounts are not duplicated. Other recurring obligations are included only after registration.'}</div><footer class="report-footer">FOOZIX Live · Arte Divino</footer></div><div class="actions no-print"><button id="printFinance" class="secondary">PDF / ${state.lang==='ar'?'طباعة ملخص السيولة والأرصدة':'Print liquidity and balances summary'}</button></div>`}
 function referenceName_(x){return String(x?.['الاسم الإنجليزي']||x?.['الاسم']||x?.['اسم الحساب']||x?.['البند الفرعي']||x?.['الوصف']||x?.['الاسم العربي']||x?.['معرف العميل']||x?.['معرف المشروع']||'')}
@@ -341,9 +356,9 @@ function txAmountAndTail(extra=''){return `${extra}<label class="field">${t('amo
 function txTaxFields(){return `<label class="check-line field-wide"><input name="taxable" type="checkbox"><span>${state.lang==='ar'?'معاملة ضريبية':'Tax transaction'}</span></label><div class="tax-fields hidden field-wide"><div class="form-grid"><label class="field">${state.lang==='ar'?'نسبة الضريبة %':'Tax rate %'}<input name="taxRate" type="number" value="14" min="0" max="100" step=".01"></label><label class="field">${state.lang==='ar'?'المبلغ':'Amount'}<select name="taxMode"><option value="EXCLUSIVE">${state.lang==='ar'?'غير شامل الضريبة':'Tax exclusive'}</option><option value="INCLUSIVE">${state.lang==='ar'?'شامل الضريبة':'Tax inclusive'}</option></select></label><label class="check-line"><input name="taxRecoverable" type="checkbox" checked><span>${state.lang==='ar'?'ضريبة مشتريات قابلة للاسترداد':'Recoverable input VAT'}</span></label><label class="field">${state.lang==='ar'?'رقم الفاتورة الضريبية':'Tax invoice number'}<input name="taxInvoiceNumber"></label><label class="field">${state.lang==='ar'?'تاريخ الفاتورة':'Invoice date'}<input name="taxInvoiceDate" type="date"></label><label class="field">${state.lang==='ar'?'مرجع الفاتورة الإلكترونية «اختياري»':'E-invoice reference (optional)'}<input name="eInvoiceReference"></label></div></div>`}
 function txOperatingExpenseFields(){const fallback={'معرف بند المصروف':'7daa07b6-cee5-43bf-8b25-1ea6c71f7872','المجموعة الرئيسية':'تسويق ودعاية','البند الفرعي':'دعاية وإعلان','نشط':true},loaded=(state.data.expenseItems||[]).filter(x=>x&&x['معرف بند المصروف']&&x['المجموعة الرئيسية']&&x['البند الفرعي']),items=loaded.length?loaded:[fallback],groups=[...new Set(items.map(x=>x['المجموعة الرئيسية']).filter(Boolean))];state.data.expenseItems=items;return `<label class="field">${state.lang==='ar'?'المجموعة الرئيسية':'Main expense group'}<select name="expenseGroup" required><option value=""></option>${groups.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label><label class="field">${state.lang==='ar'?'بند المصروف':'Expense item'}<select name="expenseItemId" required><option value=""></option></select></label>`}
 function txDynamicFields(type){const projects=state.data.projects||[],clients=state.data.clients||[],parties=state.data.parties||[],employees=state.data.employees||[],items=state.data.finishItems||[],agreements=state.data.agreements||[];const project=txSelectSmart('projectId',t('project'),projects,'معرف المشروع','project-field');const client=txClientSelectSmart(clients);const party=txSelectSmart('partyId',state.lang==='ar'?'المورد أو المقاول':'Supplier or contractor',parties,'معرف الطرف','party-field');const employee=txSelectSmart('employeeId',t('employee'),employees,'معرف الموظف');const finish=txSelectSmart('finishItemId',state.lang==='ar'?'بند التشطيب':'Finishing item',items,'معرف البند');const agreement=txSelectSmart('agreementId',state.lang==='ar'?'الاتفاق المرتبط «اختياري»':'Linked agreement (optional)',agreements,'معرف الاتفاق','agreement-field');const desc=`<label class="field field-wide">${t('description')}<input name="description"></label>`;if(type==='PROJECT_EXPENSE')return `${client}${project}${party}${agreement}${finish}<label class="field">${state.lang==='ar'?'الكمية «اختياري»':'Quantity (optional)'}<input name="quantity" type="number" min="0" step=".01"></label><label class="field">${state.lang==='ar'?'الوحدة «اختياري»':'Unit (optional)'}<input name="unit" value="آخر"></label><label class="field">${state.lang==='ar'?'نسبة خاصة % «فارغة = نسبة المشروع»':'Override % (blank = project rate)'}<input name="markupRate" type="number" min="0" max="100" step=".01"></label>${desc}${txPayment('out')}${txAmountAndTail(`<div class="check-group field-wide"><label class="check-line"><input name="chargeClient" type="checkbox" checked><span>${state.lang==='ar'?'يُحمّل على العميل':'Charge client'}</span></label><label class="check-line"><input name="companyBears" type="checkbox"><span>${state.lang==='ar'?'تتحمله الشركة':'Company bears cost'}</span></label></div>`)} `;if(type==='CUSTOMER_RECEIPT')return `${client}${project}<label class="field">${state.lang==='ar'?'حساب/مرجع العميل «اختياري»':'Client account/reference (optional)'}<input name="clientAccount" value="آخر"></label>${txPayment('in')}${txAmountAndTail()}`;if(type==='INTERNAL_TRANSFER')return `${txSelectSmart('sourceAccountId',state.lang==='ar'?'من حساب':'From account',state.data.cashAccounts||[],'معرف الحساب النقدي')}${txSelectSmart('targetAccountId',state.lang==='ar'?'إلى حساب':'To account',state.data.cashAccounts||[],'معرف الحساب النقدي')}${txAmountAndTail()}`;if(type==='EMPLOYEE_LOAN')return `${employee}${txPayment('out')}${txAmountAndTail()}`;if(type==='EMPLOYEE_LOAN_REPAYMENT')return `${employee}${txPayment('in')}${txAmountAndTail()}`;if(type==='PAYROLL_PAYMENT')return `${txPayment('out')}${txAmountAndTail(desc)}`;if(type==='PARTNER_WITHDRAWAL')return `${employee}${txPayment('out')}${txAmountAndTail()}`;if(type==='PARTNER_DEPOSIT')return `${employee}${txPayment('in')}${txAmountAndTail()}`;if(type==='OPERATING_EXPENSE')return `${desc}${txPayment('out')}${txAmountAndTail()}`;if(type==='BANK_FEE')return `${desc}${txPayment('out')}${txAmountAndTail()}`;if(type==='FIXED_ASSET_PURCHASE')return `${desc}<label class="field">${state.lang==='ar'?'الموقع «اختياري»':'Location (optional)'}<input name="assetLocation"></label>${txPayment('out')}${txAmountAndTail()}`;if(type==='OPENING_BALANCE'||type==='ADJUSTMENT')return `${txSelectSmart('sourceAccountId',state.lang==='ar'?'الحساب الدائن':'Credit account',state.data.cashAccounts||[],'معرف الحساب النقدي')}${txSelectSmart('targetAccountId',state.lang==='ar'?'الحساب المدين':'Debit account',state.data.cashAccounts||[],'معرف الحساب النقدي')}${txAmountAndTail(desc)}`;return ''}
-function txFormSmart(){const base=[['PROJECT_EXPENSE','مصروف مشروع / دفع مورد أو مقاول','Project expense / party payment','transactions'],['CUSTOMER_RECEIPT','تحصيل عميل','Customer receipt','transactions'],['INTERNAL_TRANSFER','تحويل داخلي','Internal transfer','transactions'],['EMPLOYEE_LOAN','سلفة موظف','Employee loan','loans'],['EMPLOYEE_LOAN_REPAYMENT','سداد سلفة','Loan repayment','loans'],['PAYROLL_PAYMENT','دفع رواتب','Payroll payment','payroll'],['PARTNER_WITHDRAWAL','مسحوبات شريك','Partner withdrawal','finance'],['PARTNER_DEPOSIT','إيداع شريك','Partner deposit','finance'],['OPERATING_EXPENSE','مصروف تشغيلي','Operating expense','transactions'],['BANK_FEE','رسوم بنكية','Bank fee','finance'],['FIXED_ASSET_PURCHASE','شراء أصل ثابت','Fixed asset purchase','assets']];if(canAction('finance','create'))base.push(['OPENING_BALANCE','رصيد افتتاحي','Opening balance','finance'],['ADJUSTMENT','تسوية محاسبية','Accounting adjustment','finance']);const types=base.filter(x=>canAction(x[3],'create')),batchAllowed=String(state.profile?.email||'').trim().toLowerCase()==='eng.ahmedfawzy1987@gmail.com'&&canAction('transactions','create'),today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);return `<div class="transaction-entry-header"><h1>${t('transaction')}</h1>${batchAllowed?`<button type="button" id="batchEntryToggle" class="batch-entry-link">${state.batchEntryOpen?(state.lang==='ar'?'إغلاق تسجيل الدفعة':'Close batch entry'):(state.lang==='ar'?'تسجيل دفعة حركات':'Batch entry')}</button>`:''}</div>${batchAllowed&&state.batchEntryOpen?`<section class="panel batch-entry-workspace"><iframe title="${state.lang==='ar'?'تسجيل دفعة حركات':'Batch transaction entry'}" src="https://foozix-erp.github.io/foozix-live-arte-divino/direct-batch-review.html?v=5.0.105"></iframe></section>`:''}<form id="tx" class="panel smart-form"><div class="form-grid"><label class="field">${t('date')}<input name="transactionDate" type="date" value="${today}" required></label><label class="field">${t('type')}<select name="type" required><option value=""></option>${types.map(x=>`<option value="${x[0]}">${state.lang==='ar'?x[1]:x[2]}</option>`).join('')}</select></label></div><div id="txDynamic" class="form-grid progressive"></div><button id="txSubmit" class="primary hidden">${t('submit')}</button></form>`}
+function txFormSmart(){const base=[['PROJECT_EXPENSE','مصروف مشروع / دفع مورد أو مقاول','Project expense / party payment','transactions'],['CUSTOMER_RECEIPT','تحصيل عميل','Customer receipt','transactions'],['INTERNAL_TRANSFER','تحويل داخلي','Internal transfer','transactions'],['EMPLOYEE_LOAN','سلفة موظف','Employee loan','loans'],['EMPLOYEE_LOAN_REPAYMENT','سداد سلفة','Loan repayment','loans'],['PAYROLL_PAYMENT','دفع رواتب','Payroll payment','payroll'],['PARTNER_WITHDRAWAL','مسحوبات شريك','Partner withdrawal','finance'],['PARTNER_DEPOSIT','إيداع شريك','Partner deposit','finance'],['OPERATING_EXPENSE','مصروف تشغيلي','Operating expense','transactions'],['BANK_FEE','رسوم بنكية','Bank fee','finance'],['FIXED_ASSET_PURCHASE','شراء أصل ثابت','Fixed asset purchase','assets']];if(canAction('finance','create'))base.push(['OPENING_BALANCE','رصيد افتتاحي','Opening balance','finance'],['ADJUSTMENT','تسوية محاسبية','Accounting adjustment','finance']);const types=base.filter(x=>canAction(x[3],'create')),batchAllowed=String(state.profile?.email||'').trim().toLowerCase()==='eng.ahmedfawzy1987@gmail.com'&&canAction('transactions','create'),today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);return `<div class="transaction-entry-header"><h1>${t('transaction')}</h1>${batchAllowed?`<button type="button" id="batchEntryToggle" class="batch-entry-link">${state.batchEntryOpen?(state.lang==='ar'?'إغلاق تسجيل الدفعة':'Close batch entry'):(state.lang==='ar'?'تسجيل دفعة حركات':'Batch entry')}</button>`:''}</div>${batchAllowed&&state.batchEntryOpen?`<section class="panel batch-entry-workspace"><iframe title="${state.lang==='ar'?'تسجيل دفعة حركات':'Batch transaction entry'}" src="https://foozix-erp.github.io/foozix-live-arte-divino/direct-batch-review.html?v=5.0.124"></iframe></section>`:''}<form id="tx" class="panel smart-form"><div class="form-grid"><label class="field">${t('date')}<input name="transactionDate" type="date" value="${today}" required></label><label class="field">${t('type')}<select name="type" required><option value=""></option>${types.map(x=>`<option value="${x[0]}">${state.lang==='ar'?x[1]:x[2]}</option>`).join('')}</select></label></div><div id="txDynamic" class="form-grid progressive"></div><button id="txSubmit" class="primary hidden">${t('submit')}</button></form>`}
 document.addEventListener('click',event=>{if(!event.target.closest('#batchEntryToggle'))return;state.batchEntryOpen=!state.batchEntryOpen;render()});
-function updateSmartTxDependencies(){const f=document.querySelector('#tx');if(!f)return;const type=f.type?.value,projectId=f.projectId?.value,clientId=f.clientId?.value,partyId=f.partyId?.value;if(type==='CUSTOMER_RECEIPT'&&f.projectId){const options=(state.data.projects||[]).filter(p=>!clientId||String(p['معرف العميل'])===String(clientId));f.projectId.innerHTML=txOptions(options,'معرف المشروع',projectId)}if(type==='PROJECT_EXPENSE'&&projectId){const p=(state.data.projects||[]).find(x=>String(x['معرف المشروع'])===String(projectId)),c=p&&(state.data.clients||[]).find(x=>String(x['معرف العميل'])===String(p['معرف العميل']));const out=document.querySelector('#projectClientName');if(out)out.value=c?(state.lang==='ar'?c['الاسم العربي']:c['الاسم الإنجليزي'])||c['الاسم العربي']:'';if(f.clientId)f.clientId.value=p?p['معرف العميل']:''}if(f.agreementId){const selected=f.agreementId.value,options=(state.data.agreements||[]).filter(a=>(!projectId||String(a['معرف المشروع'])===String(projectId))&&(!partyId||String(a['معرف الطرف'])===String(partyId))&&a['الحالة']==='ACTIVE');f.agreementId.innerHTML=txOptions(options,'معرف الاتفاق',selected)}const payment=f.paymentMethod?.value,accountType=payment==='CASH'?['CASH','CUSTODY']:['BANK_TRANSFER','CHEQUE'].includes(payment)?['BANK']:null;f.querySelectorAll('.account-field select').forEach(s=>{const selected=s.value,options=accountType?(state.data.cashAccounts||[]).filter(a=>accountType.includes(a['النوع'])):(state.data.cashAccounts||[]);s.innerHTML=txOptions(options,'معرف الحساب النقدي',selected)});const evidence=document.querySelector('#evidence'),cash=payment==='CASH'&&!evidence?.files?.length;document.querySelector('#cashConfirm')?.classList.toggle('hidden',!cash);const charge=f.chargeClient,company=f.companyBears;if(charge&&company){charge.onchange=()=>{if(charge.checked)company.checked=false};company.onchange=()=>{if(company.checked)charge.checked=false}}}
+function updateSmartTxDependencies(){const f=document.querySelector('#tx');if(!f)return;const type=f.type?.value,projectId=f.projectId?.value,clientId=f.clientId?.value,partyId=f.partyId?.value;if(type==='CUSTOMER_RECEIPT'&&f.projectId){const options=(state.data.projects||[]).filter(p=>!clientId||String(p['معرف العميل'])===String(clientId));f.projectId.innerHTML=txOptions(options,'معرف المشروع',projectId)}if(type==='PROJECT_EXPENSE'&&projectId){const p=(state.data.projects||[]).find(x=>String(x['معرف المشروع'])===String(projectId)),c=p&&(state.data.clients||[]).find(x=>String(x['معرف العميل'])===String(p['معرف العميل']));const out=document.querySelector('#projectClientName');if(out)out.value=c?(state.lang==='ar'?c['الاسم العربي']:c['الاسم الإنجليزي'])||c['الاسم العربي']:'';if(f.clientId)f.clientId.value=p?p['معرف العميل']:''}if(f.agreementId){const selected=f.agreementId.value,options=(state.data.agreements||[]).filter(a=>(!projectId||String(a['معرف المشروع'])===String(projectId))&&(!partyId||String(a['معرف الطرف'])===String(partyId))&&a['الحالة']==='ACTIVE');f.agreementId.innerHTML=txOptions(options,'معرف الاتفاق',selected)}const payment=f.paymentMethod?.value,accountType=payment==='CASH'?['CASH','CUSTODY']:['BANK_TRANSFER','CHEQUE'].includes(payment)?['BANK']:null;f.querySelectorAll('.account-field select').forEach(s=>{const selected=s.value,options=accountType?(state.data.cashAccounts||[]).filter(a=>accountType.includes(a['النوع'])):(state.data.cashAccounts||[]);s.innerHTML=txOptions(options,'معرف الحساب النقدي',selected)});const evidence=document.querySelector('#evidence'),cash=payment==='CASH'&&!evidencePicker_.count(evidence);document.querySelector('#cashConfirm')?.classList.toggle('hidden',!cash);const charge=f.chargeClient,company=f.companyBears;if(charge&&company){charge.onchange=()=>{if(charge.checked)company.checked=false};company.onchange=()=>{if(company.checked)charge.checked=false}}}
 async function submitSmartTx(f){const p=obj(f),file=document.querySelector('#evidence')?.files?.[0];try{if(file){const data=await new Promise((ok,bad)=>{const reader=new FileReader();reader.onload=()=>ok(String(reader.result).split(',')[1]);reader.onerror=bad;reader.readAsDataURL(file)});const uploaded=await api('document.upload',{name:file.name,mimeType:file.type,base64:data});if(!uploaded.ok)throw new Error(state.lang==='ar'?uploaded.messageAr:uploaded.messageEn);p.documentId=uploaded.data['معرف المستند']}p.idempotencyKey=f.dataset.requestKey||(f.dataset.requestKey=crypto.randomUUID());p.source='APPS_SCRIPT_WEB';const r=await api('transaction.createAndSubmit',p);if(!r.ok){if(r.code==='POTENTIAL_DUPLICATE'){document.querySelector('#duplicateConfirm')?.classList.remove('hidden');throw new Error(state.lang==='ar'?r.messageAr:r.messageEn)}if(r.code==='AGREEMENT_LIMIT_EXCEEDED'){document.querySelector('#agreementOverrun')?.classList.remove('hidden');throw new Error(state.lang==='ar'?r.messageAr:r.messageEn)}throw new Error(state.lang==='ar'?r.messageAr:r.messageEn)}state.notice={type:'ok',text:t('success')};await load();render()}catch(e){const n=document.querySelector('.notice');if(n){n.className='notice error';n.textContent=e.message}else alert(e.message)}}
 function installSmartListeners(){document.addEventListener('change',async e=>{const f=e.target.closest&&e.target.closest('#tx');if(!f)return;if(e.target.name==='type'){if(e.target.value==='PROJECT_EXPENSE'&&!state.data.agreements){const r=await api('agreement.list',{});if(r.ok)state.data.agreements=r.data||[]}document.querySelector('#txDynamic').innerHTML=txDynamicFields(e.target.value);document.querySelector('#txSubmit').classList.toggle('hidden',!e.target.value);f.onsubmit=x=>{x.preventDefault();submitSmartTx(f)};}updateSmartTxDependencies()});document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-add-phone]')){const host=e.target.closest('.repeat-group'),input=host.querySelector('input');if(input.value.trim()){const chip=document.createElement('span');chip.className='chip';chip.dataset.value=input.value.trim();chip.innerHTML=`${esc(input.value.trim())}<button type="button" data-remove-chip>×</button>`;host.querySelector('.chips').appendChild(chip);input.value=''}}if(e.target.matches&&e.target.matches('[data-remove-chip]'))e.target.closest('.chip').remove()})}
 function phoneGroup(){return `<div class="field field-wide repeat-group"><span>${t('phone')}</span><div class="inline-add"><input type="tel" inputmode="tel"><button type="button" class="secondary icon-button" data-add-phone>＋</button></div><div class="chips"></div></div>`}
@@ -454,7 +469,7 @@ submitSmartTx=async function(f){
   const busyButton=beginActionButton_(f.querySelector('#txSubmit'));
   let saved=false;
   try{
-    const p=obj(f),file=f.querySelector('#evidence')?.files?.[0];
+    const p=obj(f);
     if(p.type==='PROJECT_EXPENSE'&&p.directClientPayment===true){
       p.type='CUSTOMER_DIRECT_PAYMENT';
       p.paymentMethod='DIRECT_CLIENT';
@@ -464,12 +479,8 @@ submitSmartTx=async function(f){
       p.companyBears=false;
     }
     delete p.directClientPayment;
-    if(file){
-      const data=await new Promise((ok,bad)=>{const reader=new FileReader();reader.onload=()=>ok(String(reader.result).split(',')[1]);reader.onerror=bad;reader.readAsDataURL(file)});
-      const uploaded=await api('document.upload',{name:file.name,mimeType:file.type,base64:data});
-      if(!uploaded.ok)throw new Error(state.lang==='ar'?uploaded.messageAr:uploaded.messageEn);
-      p.documentId=uploaded.data['معرف المستند'];
-    }
+    p.documentIds=await evidencePicker_.upload(f.querySelector('#evidence'));
+    p.documentId=p.documentIds[0]||'';
     p.idempotencyKey=f.dataset.requestKey||(f.dataset.requestKey=crypto.randomUUID());
     p.source='APPS_SCRIPT_WEB';
     const r=await api('transaction.createAndSubmit',p);
@@ -480,6 +491,8 @@ submitSmartTx=async function(f){
     }
     saved=true;
     f.dataset.saved='true';
+    await evidencePicker_.clearDraft?.(f.querySelector('#evidence'));
+    f.querySelector('.tx-submit-notice')?.remove();
     state.notice={type:'ok',text:t('success')};
     render();
   }catch(e){
@@ -548,7 +561,7 @@ agreementPanel=function(){if(!canAction('agreements','view'))return '';const lis
 function projectClosingPanel(){if(!canAction('projects','edit'))return '';const projects=state.data.projects||[],closings=state.data.projectClosings||[];return `<div class="panel"><h2>${state.lang==='ar'?'إقفال وتسوية مشروع':'Project closing and settlement'}</h2><p class="muted">${state.lang==='ar'?'مسار مستقل عن الحركة اليومية، ويحتاج اعتمادًا قبل الإقفال المالي.':'Separate from daily transactions and requires approval.'}</p><form id="closingPreviewForm"><div class="form-grid">${select('projectId',t('project'),projects,'معرف المشروع')}</div><button class="secondary">${state.lang==='ar'?'مراجعة موقف المشروع':'Review project'}</button></form><div id="closingPreview"></div></div>${closings.length?`<div class="panel"><h2>${state.lang==='ar'?'طلبات الإقفال':'Closing requests'}</h2>${table(closings)}</div>`:''}`}
 const masterSmartClosingBase=masterSmart;masterSmart=function(k){const html=masterSmartClosingBase(k);return k==='projects'?html+projectClosingPanel():html}
 
-function closingPreviewHtml(p){const status=p.canClose?'good':(p.missingDocuments||p.potentialDuplicates||p.taxIssues?'blocker':'warning');return `<div class="closing-status ${status}"><div class="grid"><article class="card">${state.lang==='ar'?'رصيد العميل':'Client balance'}<strong>${money(p.clientBalance)}</strong></article><article class="card">${state.lang==='ar'?'مستحق الموردين':'Vendor due'}<strong>${money(p.vendorBalance)}</strong></article><article class="card">${state.lang==='ar'?'مستندات ناقصة':'Missing documents'}<strong>${p.missingDocuments}</strong></article><article class="card">${state.lang==='ar'?'تكرارات محتملة':'Potential duplicates'}<strong>${p.potentialDuplicates}</strong></article><article class="card">${state.lang==='ar'?'مشكلات ضريبية':'Tax issues'}<strong>${p.taxIssues}</strong></article></div><form id="projectClosingRequest"><input type="hidden" name="projectId" value="${esc(p.project['معرف المشروع'])}"><div class="form-grid"><label class="field">${state.lang==='ar'?'قرار التسوية':'Settlement decision'}<select name="settlementType"><option value="NO_SETTLEMENT">${state.lang==='ar'?'لا توجد تسوية':'No settlement'}</option><option value="COLLECT_CLIENT">${state.lang==='ar'?'تحصيل من العميل':'Collect client'}</option><option value="REFUND_CLIENT">${state.lang==='ar'?'رد للعميل':'Refund client'}</option><option value="AGREED_SETTLEMENT">${state.lang==='ar'?'تسوية متفق عليها':'Agreed settlement'}</option><option value="BAD_DEBT">${state.lang==='ar'?'إعدام دين محاسبي — يخضع لمراجعة ضريبية':'Accounting write-off — tax review'}</option><option value="TRANSFER_PROJECT">${state.lang==='ar'?'ترحيل لمشروع آخر':'Transfer to another project'}</option><option value="WARRANTY_WORK">${state.lang==='ar'?'إصلاح/ضمان قبل الإقفال':'Warranty work before closing'}</option><option value="HISTORICAL_CLOSE">${state.lang==='ar'?'إقفال تاريخي معتمد':'Approved historical close'}</option><option value="KEEP_OPEN">${state.lang==='ar'?'إبقاء مفتوحًا':'Keep open'}</option></select></label><label class="field">${state.lang==='ar'?'قيمة التسوية':'Settlement value'}<input name="settlementAmount" type="number" min="0" step=".01"></label><label class="field">${state.lang==='ar'?'تاريخ الإقفال':'Closing date'}<input name="closingDate" type="date"></label><label class="field field-wide">${state.lang==='ar'?'السبب والتوثيق':'Reason and documentation'}<textarea name="reason" required></textarea></label></div><button class="primary">${state.lang==='ar'?'إرسال للموافقة':'Submit for approval'}</button></form></div>`}
+function closingPreviewHtml(p){const status=p.canClose?'good':(p.missingDocuments||p.potentialDuplicates||p.taxIssues?'blocker':'warning');return `<div class="closing-status ${status}"><div class="grid"><article class="card">${clientBalanceLabel_(state.lang)}<strong>${clientBalanceValueHtml_(p)}</strong><small>${clientBalanceHelp_()}</small></article><article class="card">${state.lang==='ar'?'مستحق الموردين':'Vendor due'}<strong>${money(p.vendorBalance)}</strong></article><article class="card">${state.lang==='ar'?'مستندات ناقصة':'Missing documents'}<strong>${p.missingDocuments}</strong></article><article class="card">${state.lang==='ar'?'تكرارات محتملة':'Potential duplicates'}<strong>${p.potentialDuplicates}</strong></article><article class="card">${state.lang==='ar'?'مشكلات ضريبية':'Tax issues'}<strong>${p.taxIssues}</strong></article></div><form id="projectClosingRequest"><input type="hidden" name="projectId" value="${esc(p.project['معرف المشروع'])}"><div class="form-grid"><label class="field">${state.lang==='ar'?'قرار التسوية':'Settlement decision'}<select name="settlementType"><option value="NO_SETTLEMENT">${state.lang==='ar'?'لا توجد تسوية':'No settlement'}</option><option value="COLLECT_CLIENT">${state.lang==='ar'?'تحصيل من العميل':'Collect client'}</option><option value="REFUND_CLIENT">${state.lang==='ar'?'رد للعميل':'Refund client'}</option><option value="AGREED_SETTLEMENT">${state.lang==='ar'?'تسوية متفق عليها':'Agreed settlement'}</option><option value="BAD_DEBT">${state.lang==='ar'?'إعدام دين محاسبي — يخضع لمراجعة ضريبية':'Accounting write-off — tax review'}</option><option value="TRANSFER_PROJECT">${state.lang==='ar'?'ترحيل لمشروع آخر':'Transfer to another project'}</option><option value="WARRANTY_WORK">${state.lang==='ar'?'إصلاح/ضمان قبل الإقفال':'Warranty work before closing'}</option><option value="HISTORICAL_CLOSE">${state.lang==='ar'?'إقفال تاريخي معتمد':'Approved historical close'}</option><option value="KEEP_OPEN">${state.lang==='ar'?'إبقاء مفتوحًا':'Keep open'}</option></select></label><label class="field">${state.lang==='ar'?'قيمة التسوية':'Settlement value'}<input name="settlementAmount" type="number" min="0" step=".01"></label><label class="field">${state.lang==='ar'?'تاريخ الإقفال':'Closing date'}<input name="closingDate" type="date"></label><label class="field field-wide">${state.lang==='ar'?'السبب والتوثيق':'Reason and documentation'}<textarea name="reason" required></textarea></label></div><button class="primary">${state.lang==='ar'?'إرسال للموافقة':'Submit for approval'}</button></form></div>`}
 
 const taxFieldsSmartBase=txTaxFields;txTaxFields=function(){return `<label class="check-line field-wide"><input name="taxable" type="checkbox"><span>${state.lang==='ar'?'فاتورة ضريبية — أدخل الإجمالي المدفوع':'Tax invoice — enter gross paid'}</span></label><div class="tax-fields hidden field-wide"><div class="form-grid"><label class="field">${state.lang==='ar'?'نسبة الضريبة %':'Tax rate %'}<input name="taxRate" type="number" value="14" min="0" max="100" step=".01"></label><input name="taxMode" type="hidden" value="INCLUSIVE"><input name="taxDocumentStatus" type="hidden" value="VALID"><label class="field">${state.lang==='ar'?'رقم الفاتورة الضريبية':'Tax invoice number'}<input name="taxInvoiceNumber"></label><label class="field">${state.lang==='ar'?'تاريخ الفاتورة':'Invoice date'}<input name="taxInvoiceDate" type="date"></label><label class="field">${state.lang==='ar'?'مرجع الفاتورة الإلكترونية «اختياري»':'E-invoice reference (optional)'}<input name="eInvoiceReference"></label></div><p class="muted">${state.lang==='ar'?'السيستم يحسب الصافي والضريبة تلقائيًا ويحدد المعالجة المحاسبية؛ لا يطلب من المهندس قرارًا ضريبيًا فنيًا.':'The system calculates net/VAT and determines accounting treatment automatically.'}</p></div>`}
 
@@ -1482,7 +1495,7 @@ window.addEventListener('afterprint',restoreCompanyPrintAmounts_);
 
 const txDynamicFieldsEmployeeBase_=txDynamicFields;
 txDynamicFields=function(type){const html=txDynamicFieldsEmployeeBase_(type);return type==='PAYROLL_PAYMENT'?txSelectSmart('employeeId',t('employee'),state.data.employees||[],'معرف الموظف')+html:html};
-const CLIENT_BUILD_='5.0.122';
+const CLIENT_BUILD_='5.0.124';
 let financialRevision_=null,financialRefreshBusy_=false,financialStale_=false,financialVersionMismatch_=false,financialRefreshFailed_=false,financialReadAt_='',financialAutoRefreshTimer_=0;
 const financialReadViews_=new Set(['dashboard','projects','finance','reports','parties','tasks','clients','employees','loans','assets','audit']);
 const financialDirtyForms_=new WeakSet();
@@ -1977,8 +1990,7 @@ document.addEventListener('submit',async event=>{
   if(event.target.id!=='bankSourceImportForm')return;event.preventDefault();event.stopImmediatePropagation();if(bankImportState_.saving)return;const form=event.target,button=form.querySelector('button[type="submit"]'),busy=beginActionButton_(button);bankImportState_.saving=true;render();
   try{
     const r=bankImportState_.result,file=bankImportState_.file;if(!r||r.extractionErrors.length||!file||!bankImportState_.accountId||r.coverageIsInferred&&!bankImportState_.coverageConfirmed)return;
-    if(!bankImportState_.documentId){const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)}),mime=file.type||(/\.pdf$/i.test(file.name)?'application/pdf':/\.xlsx$/i.test(file.name)?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':/\.csv$/i.test(file.name)?'text/csv':'application/vnd.ms-excel');const uploaded=await api('document.upload',{module:'BANK_STATEMENT',name:file.name,mimeType:mime,base64:base64});if(!uploaded.ok)throw new Error(msg(uploaded));bankImportState_.documentId=uploaded.data['معرف المستند'];}
-    const saved=await api('bank.statement.importRows',{accountId:bankImportState_.accountId,bank:r.bank,documentId:bankImportState_.documentId,fromDate:r.fromDate,toDate:r.toDate,openingBalance:r.openingMinor/100,closingBalance:r.closingMinor/100,extractor:r.extractor,coverageIsInferred:r.coverageIsInferred,coverageConfirmed:bankImportState_.coverageConfirmed,lines:r.rows.map(row=>({date:row.date,debit:row.debitMinor/100,credit:row.creditMinor/100,balance:row.balanceMinor===null?null:row.balanceMinor/100,description:row.description,reference:row.reference}))});if(!saved.ok)throw new Error(msg(saved));
+    const saved=await saveBankSourceState_(bankImportState_);
     const statement=saved.data.statement,id=statement['معرف الكشف'];state.data.bankStatements=[statement,...(state.data.bankStatements||[]).filter(s=>s['معرف الكشف']!==id)];const review=await api('bank.statement.matches',{id:id});if(review.ok){bankReviewState_.data=review.data;bankReviewState_.page=0;}state.notice={type:'ok',text:state.lang==='ar'?'الكشف محفوظ للمطابقة. لم تُسجَّل المصروفات مرة ثانية.':'Statement saved for reconciliation. Expenses were not recorded again.'};Object.assign(bankImportState_,{file:null,result:null,documentId:'',error:'',coverageConfirmed:false});render();
   }catch(error){bankImportState_.error=error.message;}finally{bankImportState_.saving=false;endActionButton_(busy);render();}
 },true);
@@ -2191,3 +2203,438 @@ document.addEventListener('click',async function(event){
   const response=await api('bank.statement.feePreview',{id});if(!response.ok)throw Error(msg(response));s.data=response.data;
  }catch(error){s.error=String(error.message||error);}finally{s.loading=false;s.saving=false;endActionButton_(busy);render();}
 },true);
+
+
+// GENERATED_SHARED_EVIDENCE_START
+// Evidence stays in this browser profile, scoped to the authenticated user.
+// File blobs are never converted to localStorage strings or sent to a third party.
+class EvidenceDraftStore {
+  static database=null;
+  static pending=new Map();
+  constructor(scope){this.scope=String(scope||'');}
+  static open(){
+    if(!this.database)this.database=new Promise((resolve,reject)=>{
+      if(typeof indexedDB==='undefined'){reject(Error('DRAFT_STORAGE_UNAVAILABLE'));return;}
+      const request=indexedDB.open('foozix-private-evidence-v1',1);
+      request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('drafts'))request.result.createObjectStore('drafts',{keyPath:'key'});};
+      request.onerror=()=>reject(Error('DRAFT_STORAGE_UNAVAILABLE'));
+      request.onblocked=()=>reject(Error('DRAFT_STORAGE_BUSY'));
+      request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();EvidenceDraftStore.database=null;};resolve(db);};
+    }).catch(error=>{EvidenceDraftStore.database=null;throw error;});
+    return this.database;
+  }
+  key(name){return this.scope+'|'+String(name);}
+  async operation(name,mode,value){
+    if(!this.scope||!name)return mode==='read'?null:false;
+    const key=this.key(name),previous=EvidenceDraftStore.pending.get(key)||Promise.resolve();
+    const task=previous.catch(()=>{}).then(async()=>{
+      const db=await EvidenceDraftStore.open();
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction('drafts',mode==='read'?'readonly':'readwrite'),store=tx.objectStore('drafts');let result;
+        const request=mode==='read'?store.get(key):mode==='remove'?store.delete(key):store.put({key,value,updatedAt:Date.now()});
+        request.onsuccess=()=>{result=mode==='read'?(request.result?.value??null):true;};
+        tx.oncomplete=()=>resolve(result);tx.onerror=tx.onabort=()=>reject(Error('DRAFT_STORAGE_UNAVAILABLE'));
+      });
+    });
+    EvidenceDraftStore.pending.set(key,task);
+    try{return await task;}finally{if(EvidenceDraftStore.pending.get(key)===task)EvidenceDraftStore.pending.delete(key);}
+  }
+  read(name){return this.operation(name,'read');}
+  write(name,value){return this.operation(name,'write',value);}
+  remove(name){return this.operation(name,'remove');}
+}
+
+// Shared browser-side queue. Uploads evidence only; never posts financial events.
+class UploadQueue {
+  constructor({upload, fingerprint, key = () => crypto.randomUUID(), maxFiles = 30,
+    maxFileBytes = 5 * 1024 * 1024, maxTotalBytes = 50 * 1024 * 1024,
+    allowedTypes = ['image/jpeg','image/png','image/webp','application/pdf'], onChange = () => {}}) {
+    if (typeof upload !== 'function' || typeof fingerprint !== 'function') throw Error('UPLOAD_ADAPTER_REQUIRED');
+    this.upload = upload; this.fingerprint = fingerprint; this.key = key;
+    this.maxFiles = maxFiles; this.maxFileBytes = maxFileBytes; this.maxTotalBytes = maxTotalBytes;
+    this.allowedTypes = new Set(allowedTypes); this.onChange = onChange;
+    this.items = []; this.selection = Promise.resolve(); this.running = null;
+  }
+  snapshot() {
+    return this.items.map(({file, ...item}) => ({...item, recordIds:[...item.recordIds]}));
+  }
+  notify() { this.onChange(this.snapshot()); }
+  serialize(){return this.items.map(item=>({...item,recordIds:[...item.recordIds]}));}
+  restore(records){
+    const work=this.selection.then(async()=>{
+      if(this.items.length)throw Error('DRAFT_QUEUE_NOT_EMPTY');
+      if(!Array.isArray(records)||records.length>this.maxFiles)throw Error('INVALID_EVIDENCE_DRAFT');
+      const pending=[],ids=new Set(),hashes=new Set();let total=0;
+      for(const saved of records){
+        if(!saved||!/^[A-Za-z0-9_-]{12,120}$/.test(saved.id)||ids.has(saved.id)||!saved.file||typeof saved.file.arrayBuffer!=='function'||
+          !this.allowedTypes.has(saved.type)||!Number.isSafeInteger(saved.size)||saved.size<=0||saved.size>this.maxFileBytes||
+          saved.file.size!==saved.size||typeof saved.name!=='string'||!saved.name||saved.name.length>1000||
+          !['queued','uploading','failed','uploaded'].includes(saved.status))throw Error('INVALID_EVIDENCE_DRAFT');
+        const file=new File([saved.file],saved.name,{type:saved.type,lastModified:saved.file.lastModified||Date.now()}),fingerprint=await this.fingerprint(file);
+        if(fingerprint!==saved.fingerprint||hashes.has(fingerprint))throw Error('INVALID_EVIDENCE_DRAFT');
+        if(saved.status==='uploaded'&&(typeof saved.documentId!=='string'||!saved.documentId.trim()))throw Error('INVALID_EVIDENCE_DRAFT');
+        total+=saved.size;if(total>this.maxTotalBytes)throw Error('ATTACHMENTS_TOO_LARGE');ids.add(saved.id);hashes.add(fingerprint);
+        pending.push({id:saved.id,fingerprint,name:saved.name,type:saved.type,size:saved.size,
+          status:saved.status==='uploaded'?'uploaded':'queued',documentId:saved.status==='uploaded'?saved.documentId:'',
+          error:'',recordIds:Array.isArray(saved.recordIds)?saved.recordIds.filter(x=>typeof x==='string').slice(0,100):[],file});
+      }
+      this.items=pending;this.notify();return this.snapshot();
+    });
+    this.selection=work.catch(()=>{});return work;
+  }
+  add(files) {
+    // Serialize selections so two simultaneous file-picker/drop events cannot bypass limits.
+    const selection = Array.from(files || []);
+    const work = this.selection.then(async () => {
+      const pending = [], seen = new Set(this.items.map(x => x.fingerprint));
+      let total = this.items.reduce((n,x) => n+x.size,0);
+      for (const file of selection) {
+        if (!this.allowedTypes.has(file.type)) throw Error('UNSUPPORTED_FILE_TYPE');
+        if (!Number.isSafeInteger(file.size) || file.size <= 0) throw Error('INVALID_FILE_SIZE');
+        if (file.size > this.maxFileBytes) throw Error('FILE_TOO_LARGE');
+        const hash = await this.fingerprint(file);
+        if (typeof hash !== 'string' || !hash) throw Error('INVALID_FILE_FINGERPRINT');
+        if (seen.has(hash)) continue;
+        if (this.items.length + pending.length >= this.maxFiles) throw Error('TOO_MANY_FILES');
+        if (total + file.size > this.maxTotalBytes) throw Error('ATTACHMENTS_TOO_LARGE');
+        seen.add(hash); total += file.size;
+        pending.push({id:this.key(), fingerprint:hash, name:file.name, type:file.type,
+          size:file.size, status:'queued', documentId:'', error:'', recordIds:[], file});
+      }
+      // Invalid selection adds nothing; previous successful selections remain intact.
+      this.items.push(...pending); this.notify(); return this.snapshot();
+    });
+    this.selection = work.catch(() => {});
+    return work;
+  }
+  remove(id) {
+    const item = this.items.find(x => x.id === id);
+    if (!item) return false;
+    if (item.status === 'uploading') throw Error('UPLOAD_IN_PROGRESS');
+    // Removes only the pending association, never deletes evidence from private storage.
+    this.items = this.items.filter(x => x.id !== id); this.notify(); return true;
+  }
+  assign(id, recordIds) {
+    const item = this.items.find(x => x.id === id);
+    if (!item) throw Error('ATTACHMENT_NOT_FOUND');
+    if (!Array.isArray(recordIds) || recordIds.some(x => typeof x !== 'string' || !x.trim()))
+      throw Error('INVALID_RECORD_IDS');
+    item.recordIds = [...new Set(recordIds)]; this.notify();
+  }
+  async flush(onlyIds) {
+    await this.selection;
+    if (this.running) return this.running;
+    if(onlyIds!==undefined&&(!Array.isArray(onlyIds)||onlyIds.some(id=>!this.items.some(x=>x.id===id))))throw Error('ATTACHMENT_NOT_FOUND');
+    this.running = this.run(onlyIds);
+    try { return await this.running; } finally { this.running = null; }
+  }
+  async run(onlyIds) {
+    // One file per request keeps payloads bounded and retries isolated.
+    for (const item of [...this.items]) {
+      if (!this.items.includes(item) || item.status === 'uploaded'||(onlyIds!==undefined&&!onlyIds.includes(item.id))) continue;
+      item.status = 'uploading'; item.error = ''; this.notify();
+      try {
+        const result = await this.upload(item.file, {
+          idempotencyKey:item.id, fingerprint:item.fingerprint
+        });
+        if (!result || typeof result.documentId !== 'string' || !result.documentId.trim())
+          throw Error('UPLOAD_NOT_CONFIRMED');
+        item.documentId = result.documentId; item.status = 'uploaded';
+      } catch (error) {
+        item.status = 'failed'; item.error = String(error?.message || 'UPLOAD_FAILED');
+      }
+      this.notify();
+    }
+    const files = this.snapshot().filter(item=>onlyIds===undefined||onlyIds.includes(item.id));
+    return {ok:files.every(x => x.status === 'uploaded'), files};
+  }
+  referencesFor(recordId) {
+    const linked = this.items.filter(x => x.recordIds.includes(recordId));
+    if (linked.some(x => x.status !== 'uploaded')) throw Error('ATTACHMENTS_NOT_READY');
+    return [...new Set(linked.map(x => x.documentId))];
+  }
+}
+
+async function sha256File(file) {
+  const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('');
+}
+
+
+class EvidencePicker {
+  constructor({upload,language=()=> 'ar',scope=()=>'',draftKey=()=>''}){this.uploadAdapter=upload;this.language=language;this.inputs=new WeakMap();this.scope=scope;this.draftKey=draftKey;}
+  mount(input){
+    if(!input)return null;
+    if(this.inputs.has(input))return this.inputs.get(input);
+    input.multiple=true;
+    const box=document.createElement('section');box.className='evidence-collection no-print';
+    box.setAttribute('aria-label',this.language()==='ar'?'المرفقات المختارة':'Selected attachments');
+    const list=document.createElement('ul'),status=document.createElement('p');status.setAttribute('role','status');
+    box.append(list,status);input.after(box);
+    const item={ready:Promise.resolve(),error:'',warning:'',queue:null,urls:new Map(),store:new EvidenceDraftStore(this.scope()),draftKey:this.draftKey(input)};
+    const render=files=>{
+      const ar=this.language()==='ar',present=new Set(files.map(x=>x.id));
+      for(const [id,url]of item.urls)if(!present.has(id)){URL.revokeObjectURL(url);item.urls.delete(id);}
+      list.replaceChildren();
+      for(const file of files){
+        const row=document.createElement('li'),name=document.createElement('span');
+        const labels={queued:ar?'في الانتظار':'Queued',uploading:ar?'جارٍ الرفع':'Uploading',uploaded:ar?'تم الرفع':'Uploaded',failed:ar?'تعذر الرفع؛ يمكن إعادة المحاولة':'Failed; retry available'};
+        name.textContent=file.name+' — '+labels[file.status];row.append(name);
+        const raw=item.queue.items.find(x=>x.id===file.id)?.file;
+        if(raw){
+          const preview=document.createElement('button');preview.type='button';preview.textContent=ar?'معاينة':'Preview';
+          preview.onclick=()=>{if(!item.urls.has(file.id))item.urls.set(file.id,URL.createObjectURL(raw));window.open(item.urls.get(file.id),'_blank','noopener,noreferrer');};row.append(preview);
+        }
+        const remove=document.createElement('button');remove.type='button';remove.textContent=ar?'إزالة':'Remove';remove.disabled=file.status==='uploading';
+        remove.setAttribute('aria-label',(ar?'إزالة ':'Remove ')+file.name);remove.onclick=async()=>{item.queue.remove(file.id);await item.persist();};row.append(remove);list.append(row);
+      }
+      status.textContent=item.error||item.warning||(files.length?(ar?`${files.length} مرفق — حتى 30 ملفًا، 5 ميجابايت للملف`:`${files.length} attachments — up to 30 files, 5 MB per file`):(ar?'مرفقات اختيارية: صور أو PDF، ويمكن إضافة ملفات أخرى.':'Optional images or PDFs; more files can be added.'));
+      const form=input.form,cash=form?.querySelector('#cashConfirm');
+      if(cash)cash.classList.toggle('hidden',form.elements.namedItem('paymentMethod')?.value!=='CASH'||files.length>0);
+    };
+    const bank=input.name==='statementFile';
+    item.assertOwner=()=>{if(String(this.scope())!==item.store.scope)throw Error('AUTH_CONTEXT_CHANGED');};
+    item.queue=new UploadQueue({upload:async(file,meta)=>{item.assertOwner();const result=await this.uploadAdapter(file,meta,input);item.assertOwner();return result;},fingerprint:sha256File,onChange:render,
+      ...(bank?{allowedTypes:['application/pdf','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/csv','image/jpeg','image/png','image/webp']}: {})});
+    this.inputs.set(input,item);
+    item.tombstone='foozix.evidence.cleared.'+item.store.key(item.draftKey);
+    item.persist=async()=>{
+      try{await item.store.write(item.draftKey,{version:1,items:item.queue.serialize()});try{sessionStorage.removeItem(item.tombstone);}catch{}item.warning='';}
+      catch{item.warning=this.language()==='ar'?'تعذر حفظ مسودة المرفقات على هذا الجهاز؛ أبقِ الصفحة مفتوحة حتى التسجيل.':'Evidence draft could not be saved on this device; keep this page open until recording.';}
+      render(item.queue.snapshot());
+    };
+    item.ready=(async()=>{
+      try{
+        let cleared=false;try{cleared=sessionStorage.getItem(item.tombstone)==='1';}catch{}
+        if(cleared){await item.store.remove(item.draftKey);try{sessionStorage.removeItem(item.tombstone);}catch{}return;}
+        const saved=await item.store.read(item.draftKey);
+        if(saved){if(saved.version!==1)throw Error('INVALID_EVIDENCE_DRAFT');await item.queue.restore(saved.items);}
+      }catch{item.warning=this.language()==='ar'?'تعذر استرجاع مسودة المرفقات؛ اختر الملفات من جديد قبل التسجيل.':'Evidence draft could not be restored; select the files again before recording.';render(item.queue.snapshot());}
+    })();
+    const capture=()=>{
+      const mime={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',csv:'text/csv'};
+      const files=Array.from(input.files||[],file=>file.type?file:new File([file],file.name,{type:mime[file.name.split('.').at(-1).toLowerCase()]||'',lastModified:file.lastModified}));input.value='';
+      if(!files.length)return item.ready;
+      item.error='';item.ready=item.ready.then(()=>item.queue.add(files)).then(async()=>{item.error='';await item.persist();},error=>{item.error=this.errorText(error);render(item.queue.snapshot());});
+      return item.ready;
+    };
+    item.capture=capture;input.addEventListener('change',capture);render([]);return item;
+  }
+  errorText(error){
+    const ar=this.language()==='ar',code=String(error?.message||error);
+    const messages={UNSUPPORTED_FILE_TYPE:'اختر صورة JPEG/PNG/WebP أو PDF.',FILE_TOO_LARGE:'الملف أكبر من 5 ميجابايت.',TOO_MANY_FILES:'الحد 30 مرفقًا للحركة.',ATTACHMENTS_TOO_LARGE:'إجمالي المرفقات أكبر من 50 ميجابايت.',INVALID_FILE_SIZE:'الملف فارغ أو غير صالح.'};
+    return ar?(messages[code]||'تعذر رفع المرفقات: '+code):code;
+  }
+  count(input){return this.inputs.get(input)?.queue.snapshot().length||input?.files?.length||0;}
+  async upload(input,onlyIds){
+    if(!input)return [];
+    const item=this.mount(input);
+    item.assertOwner();
+    if(input.files?.length)await item.capture();
+    await item.ready;if(item.error)throw Error(item.error);
+    const result=await item.queue.flush(onlyIds);
+    item.assertOwner();
+    await item.persist();
+    if(!result.ok)throw Error(this.language()==='ar'?'بعض المرفقات لم تُرفع. أعد المحاولة؛ الملفات الناجحة محفوظة.':'Some attachments failed. Retry; successful files are retained.');
+    return result.files.map(x=>x.documentId);
+  }
+  async clearDraft(input){
+    const item=this.inputs.get(input);if(!item||!item.store.scope||!item.draftKey)return;
+    try{sessionStorage.setItem(item.tombstone,'1');}catch{}
+    try{await item.store.remove(item.draftKey);try{sessionStorage.removeItem(item.tombstone);}catch{}}
+    catch{item.warning=this.language()==='ar'?'تم التسجيل؛ تعذر تنظيف المسودة المحلية.':'Recorded; local draft cleanup could not complete.';}
+  }
+}
+
+function evidenceBase64(file){
+  return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('FILE_READ_FAILED'));reader.readAsDataURL(file);});
+}
+
+const evidenceGroups_=new Map();
+const evidencePicker_=new EvidencePicker({language:()=>state.lang,upload:async(file,meta,input)=>{
+  const response=await api('document.upload',{module:input?.name==='statementFile'?'BANK_STATEMENT':'TRANSACTION',name:file.name,mimeType:file.type,base64:await evidenceBase64(file),idempotencyKey:meta.idempotencyKey});
+  if(!response?.ok)throw Error(msg(response));return {documentId:response.data['معرف المستند']};
+}});
+evidencePicker_.scope=()=>String(state.profile?.userId||'');
+evidencePicker_.draftKey=input=>input.dataset.evidenceDraftKey||[state.activeWorkspaceTab||'main',input.form?.id||'record',input.id||input.name||'file'].join('|');
+const evidenceDraftInputs_=new Map();
+uploadOptionalFile=async function(form,name){
+  const input=form.elements.namedItem(name),ids=await evidencePicker_.upload(input);
+  if(ids[0]){evidenceGroups_.set(ids[0],ids);evidenceDraftInputs_.set(ids[0],input);}return ids[0]||'';
+};
+const evidenceApiBase_=api;
+api=async function(action,payload){
+  if(['agreement.create','agreement.amend','return.create','return.customerGrouped','bank.statement.create'].includes(action)&&payload?.documentId&&evidenceGroups_.has(payload.documentId))
+    payload={...payload,documentIds:evidenceGroups_.get(payload.documentId)};
+  const response=await evidenceApiBase_(action,payload);
+  if(response?.ok&&['agreement.create','agreement.amend','return.create','return.customerGrouped','bank.statement.create'].includes(action)&&evidenceDraftInputs_.has(payload?.documentId))await evidencePicker_.clearDraft(evidenceDraftInputs_.get(payload.documentId));
+  return response;
+};
+function enhanceEvidencePickers_(){
+  document.querySelectorAll('#evidence,input[name="returnDocument"],input[name="agreementDocument"],input[name="amendDocument"],input[name="statementFile"]').forEach(input=>evidencePicker_.mount(input));
+  document.querySelectorAll('.transaction-correct').forEach(edit=>{
+    if(edit.parentElement?.querySelector('[data-evidence-record="'+CSS.escape(edit.dataset.id)+'"]'))return;
+    const button=document.createElement('button');button.type='button';button.className='secondary no-print';button.dataset.evidenceRecord=edit.dataset.id;
+    button.textContent=state.lang==='ar'?'المرفقات':'Attachments';edit.after(button);
+  });
+}
+const evidenceRenderBase_=render;
+render=function(){const result=evidenceRenderBase_();enhanceEvidencePickers_();return result;};
+const evidenceCorrectionBase_=openTransactionCorrection_;
+openTransactionCorrection_=async function(id,options){
+  await evidenceCorrectionBase_(id,options);
+  const host=[...document.querySelectorAll('.correction-dialog')].at(-1)?.querySelector('.correction-summary');
+  if(host){const button=document.createElement('button');button.type='button';button.className='secondary no-print';button.dataset.evidenceRecord=id;button.textContent=state.lang==='ar'?'عرض وإضافة مرفقات الحركة':'View / add movement attachments';host.after(button);}
+};
+async function openEvidenceCollection_(recordId){
+  const dialog=document.createElement('dialog');dialog.className='panel evidence-dialog';
+  const title=document.createElement('h2');title.textContent=state.lang==='ar'?'مرفقات الحركة':'Movement attachments';
+  const close=document.createElement('button');close.type='button';close.textContent=state.lang==='ar'?'إغلاق':'Close';
+  const links=document.createElement('ul'),input=document.createElement('input');input.dataset.evidenceDraftKey='record:'+recordId;input.type='file';input.accept='image/jpeg,image/png,image/webp,application/pdf';
+  const save=document.createElement('button');save.type='button';save.className='primary';save.textContent=state.lang==='ar'?'إضافة المرفقات':'Add attachments';
+  const status=document.createElement('p');status.setAttribute('role','status');
+  dialog.append(title,links,input,save,status,close);document.body.append(dialog);evidencePicker_.mount(input);dialog.showModal();
+  close.onclick=()=>{dialog.close();dialog.remove();};
+  const load=async()=>{
+    const response=await api('document.list',{module:'TRANSACTION',recordId});if(!response.ok)throw Error(msg(response));links.replaceChildren();
+    for(const file of response.data.documents){const row=document.createElement('li'),link=document.createElement('a');link.textContent=file['اسم الملف'];const url=String(file['الرابط']||'');if(/^https:\/\//i.test(url)){link.href=url;link.target='_blank';link.rel='noopener noreferrer';}row.append(link);links.append(row);}
+  };
+  try{await load();}catch(error){status.textContent=error.message;input.disabled=true;save.disabled=true;}
+  save.onclick=async()=>{save.disabled=true;try{
+    const documentIds=await evidencePicker_.upload(input);if(!documentIds.length)throw Error(state.lang==='ar'?'اختر مرفقًا أولًا.':'Choose an attachment first.');
+    const response=await api('document.attach',{module:'TRANSACTION',recordId,documentIds});if(!response.ok)throw Error(msg(response));
+    await evidencePicker_.clearDraft(input);await load();status.textContent=state.lang==='ar'?'تم حفظ المرفقات؛ لم تتغير قيمة الحركة.':'Attachments saved; movement value unchanged.';
+  }catch(error){status.textContent=error.message;}finally{if(save.isConnected)save.disabled=false;}};
+}
+document.addEventListener('click',event=>{const button=event.target.closest('[data-evidence-record]');if(button){event.preventDefault();openEvidenceCollection_(button.dataset.evidenceRecord).catch(fail);}});
+enhanceEvidencePickers_();
+// GENERATED_SHARED_EVIDENCE_END
+
+
+async function saveBankSourceState_(operation){
+ const actor=String(state.profile?.userId||'');if(operation.ownerId&&operation.ownerId!==actor)throw Error('AUTH_CONTEXT_CHANGED');
+ const r=operation.result,file=operation.file;
+ if(!r||r.extractionErrors.length||!file||!operation.accountId)throw Error('BANK_SOURCE_REVIEW_REQUIRED');
+ if(r.coverageIsInferred&&!operation.coverageConfirmed)throw Error('BANK_SOURCE_COVERAGE_CONFIRMATION_REQUIRED');
+     if(!operation.documentId){const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)}),mime=file.type||(/\.pdf$/i.test(file.name)?'application/pdf':/\.xlsx$/i.test(file.name)?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':/\.csv$/i.test(file.name)?'text/csv':'application/vnd.ms-excel');const uploaded=await api('document.upload',{module:'BANK_STATEMENT',name:file.name,mimeType:mime,base64:base64,idempotencyKey:operation.uploadKey||(operation.uploadKey=crypto.randomUUID())});if(!uploaded.ok)throw new Error(msg(uploaded));operation.documentId=uploaded.data['معرف المستند'];}
+    if(String(state.profile?.userId||'')!==actor)throw Error('AUTH_CONTEXT_CHANGED');
+    if(!bankFileQueueBusy_)captureBankQueueActive_();await persistBankQueueDraft_();
+    const saved=await api('bank.statement.importRows',{accountId:operation.accountId,bank:r.bank,documentId:operation.documentId,fromDate:r.fromDate,toDate:r.toDate,openingBalance:r.openingMinor/100,closingBalance:r.closingMinor/100,extractor:r.extractor,coverageIsInferred:r.coverageIsInferred,coverageConfirmed:operation.coverageConfirmed,lines:r.rows.map(row=>({date:row.date,debit:row.debitMinor/100,credit:row.creditMinor/100,balance:row.balanceMinor===null?null:row.balanceMinor/100,description:row.description,reference:row.reference}))});if(!saved.ok)throw new Error(msg(saved));
+
+ if(String(state.profile?.userId||'')!==actor)throw Error('AUTH_CONTEXT_CHANGED');
+ return saved;
+}
+
+// Shared statement queue: files remain separate sources, never financial posts.
+var bankFileQueue_=[],bankFileQueueActive_='',bankFileQueueBusy_=false;
+function captureBankQueueActive_(){
+ const item=bankFileQueue_.find(x=>x.id===bankFileQueueActive_);if(!item||bankImportState_.file!==item.file)return;
+ for(const field of ['result','documentId','accountId','coverageConfirmed','error','uploadKey'])item[field]=bankImportState_[field];
+}
+const bankQueueReadBase_=readBankSourceFile_;
+readBankSourceFile_=async function(file){
+ const item=bankFileQueue_.find(x=>x.file===file);if(item)bankFileQueueActive_=item.id;
+ if(item)bankImportState_.uploadKey=item.uploadKey;
+ await bankQueueReadBase_(file);if(item){captureBankQueueActive_();item.status=item.error?'failed':'ready';}
+};
+const bankQueuePanelBase_=bankSourceImportPanel_;
+bankSourceImportPanel_=function(){
+ ensureBankQueueDraft_();if(!bankFileQueueBusy_)captureBankQueueActive_();
+ let html=bankQueuePanelBase_().replace('id="bankSourceFile" type="file"','id="bankSourceFile" type="file" multiple '+(bankFileQueueBusy_?'disabled':''));
+ if(!html)return html;
+ const ar=state.lang==='ar',active=bankFileQueue_.find(x=>x.id===bankFileQueueActive_);
+ const list=bankFileQueue_.map(item=>'<li><button type="button" class="secondary" data-bank-file-select="'+esc(item.id)+'" '+(bankFileQueueBusy_?'disabled':'')+'>'+esc(item.file.name)+'</button><span>'+esc(item.status==='saved'?(ar?'محفوظ للمطابقة':'Saved for reconciliation'):item.error||(item.result?(ar?'جاهز للمراجعة':'Ready for review'):(ar?'في انتظار القراءة':'Awaiting reading')))+'</span><button type="button" class="secondary" data-bank-file-remove="'+esc(item.id)+'" '+(bankFileQueueBusy_?'disabled':'')+'>'+(ar?'إزالة من القائمة':'Remove from list')+'</button></li>').join('');
+ if(active?.status==='saved')html=html.replace(/<button type="submit"[\s\S]*?<\/button>/,'<button disabled type="button" class="secondary">'+(ar?'الكشف محفوظ للمطابقة':'Statement saved for reconciliation')+'</button>');
+ return html.replace('<div class="form-grid">','<section class="bank-file-queue"><p>'+(ar?'يمكن اختيار عدة كشوف معًا. كل ملف يحتفظ بحسابه وفترته ومراجعته، ولا تُسجّل أي مصروفات أثناء الرفع.':'Select multiple statements. Each file keeps its own account, period and review. Uploading creates no expenses.')+'</p><ul>'+list+'</ul><button type="button" class="secondary" id="saveBankFileQueue" '+(bankFileQueueBusy_||!bankFileQueue_.some(x=>x.status!=='saved')?'disabled':'')+'>'+(ar?'حفظ كل الكشوف الجاهزة للمطابقة':'Save all ready statements for reconciliation')+'</button></section><div class="form-grid">');
+};
+async function addBankQueueFiles_(files){
+ if(bankFileQueueBusy_||bankImportState_.saving)return;
+ captureBankQueueActive_();const selected=Array.from(files),pending=[];let total=bankFileQueue_.reduce((n,x)=>n+x.file.size,0);bankFileQueueBusy_=true;
+ try{
+  for(const file of selected){
+   if(!/\.(pdf|xls|xlsx|csv)$/i.test(file.name)||file.size<=0)throw Error(state.lang==='ar'?'اختر كشف PDF أو Excel أو CSV صالحًا.':'Choose a valid PDF, Excel or CSV statement.');
+   if(file.size>5*1024*1024)throw Error(state.lang==='ar'?'الحد 5 ميجابايت للملف.':'Maximum file size is 5 MB.');
+   const fingerprint=await sha256File(file);if([...bankFileQueue_,...pending].some(x=>x.fingerprint===fingerprint))continue;
+   if(bankFileQueue_.length+pending.length>=30||total+file.size>50*1024*1024)throw Error(state.lang==='ar'?'الحد 30 كشفًا و50 ميجابايت إجمالًا.':'Maximum 30 statements and 50 MB total.');
+   total+=file.size;pending.push({id:crypto.randomUUID(),ownerId:String(state.profile?.userId||''),uploadKey:crypto.randomUUID(),file,fingerprint,result:null,documentId:'',accountId:'',coverageConfirmed:false,status:'queued',error:''});
+  }
+  bankFileQueue_.push(...pending);await persistBankQueueDraft_();
+  for(const item of pending){bankFileQueueActive_=item.id;item.status='reading';await readBankSourceFile_(item.file);}
+ }catch(error){bankImportState_.error=error.message;}finally{bankFileQueueBusy_=false;await persistBankQueueDraft_();render();}
+}
+window.addEventListener('change',event=>{
+ if(event.target.id==='bankSourceFile'){event.stopImmediatePropagation();addBankQueueFiles_(event.target.files).catch(fail);}
+},true);
+document.addEventListener('click',async event=>{
+ const select=event.target.closest('[data-bank-file-select]'),save=event.target.closest('#saveBankFileQueue');if(!select&&!save)return;event.preventDefault();if(bankFileQueueBusy_||bankImportState_.saving)return;
+ captureBankQueueActive_();
+ if(select){const item=bankFileQueue_.find(x=>x.id===select.dataset.bankFileSelect);if(!item)return;bankFileQueueActive_=item.id;Object.assign(bankImportState_,item,{reading:false,saving:false});if(!item.result)await readBankSourceFile_(item.file);render();return;}
+ bankFileQueueBusy_=true;bankImportState_.saving=true;render();let saved=0,skipped=0;
+ try{
+  for(const item of bankFileQueue_){
+   if(item.status==='saved')continue;
+   if(!item.result||item.result.extractionErrors.length||!item.accountId||item.result.coverageIsInferred&&!item.coverageConfirmed){skipped++;continue;}
+   try{const response=await saveBankSourceState_(item);item.status='saved';item.error='';item.statementId=response.data.statement['معرف الكشف'];state.data.bankStatements=[response.data.statement,...(state.data.bankStatements||[]).filter(x=>x['معرف الكشف']!==item.statementId)];saved++;}
+   catch(error){item.status='failed';item.error=error.message;skipped++;}render();
+  }
+  const ar=state.lang==='ar';state.notice={type:skipped?'error':'ok',text:ar?'حُفظ '+saved+' كشفًا للمطابقة؛ '+skipped+' يحتاج مراجعة أو إعادة محاولة. لم تُسجّل حركات مالية.':saved+' statements saved; '+skipped+' need review or retry. No financial postings were created.'};
+ }finally{bankFileQueueBusy_=false;bankImportState_.saving=false;const active=bankFileQueue_.find(x=>x.id===bankFileQueueActive_);if(active)Object.assign(bankImportState_,active,{reading:false,saving:false});await persistBankQueueDraft_();render();}
+},true);
+const bankQueueApiBase_=api;
+api=async function(action,payload){
+ const response=await bankQueueApiBase_(action,payload);
+ if(action==='bank.statement.importRows'&&response?.ok){const item=bankFileQueue_.find(x=>x.documentId&&x.documentId===payload.documentId)||(!bankFileQueueBusy_&&payload.documentId===bankImportState_.documentId?bankFileQueue_.find(x=>x.id===bankFileQueueActive_):null);if(item){if(!bankFileQueueBusy_)captureBankQueueActive_();item.status='saved';item.statementId=response.data.statement['معرف الكشف'];await persistBankQueueDraft_();}}
+ return response;
+};
+
+// DURABLE_EVIDENCE_HOST_V1
+
+// BANK_QUEUE_DRAFT_RECOVERY_V1
+var bankDraftOwner_='',bankDraftStore_=null,bankDraftTimer_;
+async function persistBankQueueDraft_(){
+ const owner=String(state.profile?.userId||'');if(!owner||owner!==bankDraftOwner_||!bankDraftStore_)return;
+ try{
+  const pending=bankFileQueue_.filter(x=>x.status!=='saved').map(x=>({...x,name:x.file.name,mime:x.file.type}));
+  if(pending.length)await bankDraftStore_.write('bank-source-files',{version:1,active:bankFileQueueActive_,items:pending});else await bankDraftStore_.remove('bank-source-files');
+ }catch{bankImportState_.error=state.lang==='ar'?'تعذر حفظ مسودة الملفات محليًا؛ أبق الصفحة مفتوحة حتى الحفظ.':'Could not save the file draft locally; keep this page open until saving.';}
+}
+function ensureBankQueueDraft_(){
+ const owner=String(state.profile?.userId||'');if(!owner||owner===bankDraftOwner_)return;
+ bankDraftOwner_=owner;bankDraftStore_=new EvidenceDraftStore(owner);clearTimeout(bankDraftTimer_);
+ bankFileQueue_=[];bankFileQueueActive_='';bankFileQueueBusy_=true;
+ Object.assign(bankImportState_,{file:null,result:null,documentId:'',accountId:'',error:'',reading:false,saving:false,coverageConfirmed:false,generation:bankImportState_.generation+1});
+ const store=bankDraftStore_;
+ (async()=>{
+  try{
+   const saved=await store.read('bank-source-files');if(owner!==String(state.profile?.userId||''))return;
+   if(saved){
+    if(saved.version!==1||!Array.isArray(saved.items)||saved.items.length>30)throw Error('INVALID_BANK_DRAFT');
+    const restored=[],hashes=new Set();let total=0;
+    for(const item of saved.items){
+     if(item.ownerId!==owner||!item.file||typeof item.file.arrayBuffer!=='function'||item.file.size<=0||item.file.size>5*1024*1024||!/^[a-z0-9-]{36}$/i.test(item.id)||!/^[a-z0-9-]{36}$/i.test(item.uploadKey))throw Error('INVALID_BANK_DRAFT');
+     const file=new File([item.file],item.name,{type:item.mime||item.file.type,lastModified:item.file.lastModified||Date.now()}),fingerprint=await sha256File(file);
+     if(fingerprint!==item.fingerprint||hashes.has(fingerprint)||(total+=file.size)>50*1024*1024)throw Error('INVALID_BANK_DRAFT');hashes.add(fingerprint);
+     if(item.result&&(!['CIB','QNB'].includes(item.result.bank)||!Array.isArray(item.result.rows)||item.result.rows.length>3000))throw Error('INVALID_BANK_DRAFT');
+     restored.push({...item,file,status:item.result?(item.error?'failed':'ready'):'queued'});
+    }
+    if(owner!==String(state.profile?.userId||''))return;bankFileQueue_=restored;bankFileQueueActive_=restored.some(x=>x.id===saved.active)?saved.active:(restored[0]?.id||'');
+    const active=restored.find(x=>x.id===bankFileQueueActive_);if(active)Object.assign(bankImportState_,active,{reading:false,saving:false});
+    for(const item of restored.filter(x=>!x.result)){if(owner!==String(state.profile?.userId||''))return;await readBankSourceFile_(item.file);}
+   }
+  }catch{if(owner===String(state.profile?.userId||''))bankImportState_.error=state.lang==='ar'?'تعذر استرجاع مسودة كشوف البنك؛ اختر الملفات من جديد.':'Bank statement draft could not be restored; select the files again.';}
+  finally{if(owner===String(state.profile?.userId||'')){bankFileQueueBusy_=false;render();}}
+ })();
+}
+document.addEventListener('change',event=>{
+ if(['bankSourceAccount','bankSourceCoverageConfirmed','bankSourceFrom','bankSourceTo'].includes(event.target.id)){
+  captureBankQueueActive_();clearTimeout(bankDraftTimer_);bankDraftTimer_=setTimeout(()=>persistBankQueueDraft_(),100);
+ }
+},true);
+document.addEventListener('click',async event=>{
+ const remove=event.target.closest('[data-bank-file-remove]');if(!remove)return;event.preventDefault();if(bankFileQueueBusy_||bankImportState_.saving)return;
+ bankFileQueue_=bankFileQueue_.filter(x=>x.id!==remove.dataset.bankFileRemove);
+ if(bankFileQueueActive_===remove.dataset.bankFileRemove){const next=bankFileQueue_[0];bankFileQueueActive_=next?.id||'';Object.assign(bankImportState_,next||{file:null,result:null,documentId:'',accountId:'',coverageConfirmed:false,error:''},{reading:false,saving:false,generation:bankImportState_.generation+1});}
+ await persistBankQueueDraft_();render();
+},true);
+
+const priorityReportOutputBase_=reportOutput;reportOutput=function(r){const review=r&&r.calculationReview;const warning=review&&review.required?'<div class="notice warning report-calculation-review">تحتاج حسبة هذا المشروع مراجعة مصدر جديد أو مرتجع غير محدد. المعروض هو الحسبة السابقة، ولا يعتمد كمطالبة نهائية حتى إكمال المراجعة.</div>':'';return warning+priorityReportOutputBase_(r);};

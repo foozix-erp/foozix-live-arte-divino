@@ -1293,3 +1293,20 @@ body.v5-shell .workspace-tab[data-drop-side="after"]{box-shadow:inset -4px 0 0 #
 
 /* Source-bound bank fee review */
 .bank-fee-review.no-print{display:block;min-width:0}.bank-fee-review>.report-table{margin:16px 0}.bank-fee-review table{width:100%;table-layout:fixed}.bank-fee-review td{vertical-align:top;overflow-wrap:anywhere}.bank-fee-review td small{display:block}.bank-fee-review>.field{display:grid;max-width:100%;min-width:0;margin-top:16px}.bank-fee-review textarea{width:100%;box-sizing:border-box}.bank-fee-review .check-line{white-space:normal;line-height:1.7}@media(max-width:650px){.bank-fee-review table,.bank-fee-review tbody{display:block}.bank-fee-review thead{display:none}.bank-fee-review tr{display:block;border:1px solid #d3e5df;border-radius:12px;margin:12px 0;padding:12px}.bank-fee-review td{display:block;border:0!important;padding:6px!important}.bank-fee-review .report-table{overflow:visible}.bank-fee-review button{max-width:100%;white-space:normal}}
+
+/* SHARED_EVIDENCE_STYLES */
+.evidence-collection{padding:10px;margin-block:8px;background:#f1f8f6;border:1px solid #c9e2dc;border-radius:10px;min-width:0;font-size:14px;line-height:1.7}
+.evidence-collection ul,.bank-file-queue ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.evidence-collection li,.bank-file-queue li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-block:6px;border-bottom:1px solid #dceae6;min-width:0}
+.evidence-collection li span{flex:1 1 180px;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.evidence-collection button{padding:6px 10px;min-height:34px;border:1px solid #a6cfc3;background:white;color:#17584b;border-radius:7px;font:inherit;cursor:pointer}
+.evidence-collection button:disabled{opacity:.55;cursor:wait}
+.evidence-collection p{margin:8px 0 0;overflow-wrap:anywhere;font-size:13px;color:#375e54}
+.evidence-dialog{width:min(92vw,720px);max-height:86vh;overflow:auto;border:1px solid #c9e2dc;border-radius:16px;padding:20px}
+.evidence-dialog input[type=file]{display:block;width:100%;max-width:100%;margin-block:12px}
+.evidence-dialog>button{margin:8px}
+.bank-file-queue{margin-block:12px;padding:12px;border:1px solid #c9e2dc;border-radius:10px;background:#f6faf9}
+.bank-file-queue li>button{max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:start}
+.bank-file-queue li>span{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:600px){.evidence-dialog{padding:14px}.evidence-collection li span{flex-basis:100%}.bank-file-queue li{align-items:stretch;flex-direction:column}}
+@media print{.evidence-collection,.evidence-dialog,.bank-file-queue{display:none!important}}

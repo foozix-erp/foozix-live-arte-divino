@@ -75,6 +75,23 @@ main{width:calc(100% - 1.5rem);max-width:76rem;box-sizing:border-box;overflow:hi
 }
 @media(max-width:33rem){h1{font-size:1.55rem;line-height:1.3}.source-panel{padding:.75rem}#batch-progress #actions{display:grid;grid-template-columns:1fr}#batch-progress button{width:100%}}
 @media(max-width:33rem){.batch-defaults-grid{grid-template-columns:1fr}.batch-default-actions{display:grid}.batch-default-actions button{width:100%}}
+/* SHARED_EVIDENCE_STYLES */
+.evidence-collection{padding:10px;margin-block:8px;background:#f1f8f6;border:1px solid #c9e2dc;border-radius:10px;min-width:0;font-size:14px;line-height:1.7}
+.evidence-collection ul,.bank-file-queue ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.evidence-collection li,.bank-file-queue li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-block:6px;border-bottom:1px solid #dceae6;min-width:0}
+.evidence-collection li span{flex:1 1 180px;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.evidence-collection button{padding:6px 10px;min-height:34px;border:1px solid #a6cfc3;background:white;color:#17584b;border-radius:7px;font:inherit;cursor:pointer}
+.evidence-collection button:disabled{opacity:.55;cursor:wait}
+.evidence-collection p{margin:8px 0 0;overflow-wrap:anywhere;font-size:13px;color:#375e54}
+.evidence-dialog{width:min(92vw,720px);max-height:86vh;overflow:auto;border:1px solid #c9e2dc;border-radius:16px;padding:20px}
+.evidence-dialog input[type=file]{display:block;width:100%;max-width:100%;margin-block:12px}
+.evidence-dialog>button{margin:8px}
+.bank-file-queue{margin-block:12px;padding:12px;border:1px solid #c9e2dc;border-radius:10px;background:#f6faf9}
+.bank-file-queue li>button{max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:start}
+.bank-file-queue li>span{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:600px){.evidence-dialog{padding:14px}.evidence-collection li span{flex-basis:100%}.bank-file-queue li{align-items:stretch;flex-direction:column}}
+@media print{.evidence-collection,.evidence-dialog,.bank-file-queue{display:none!important}}
+
 </style>
 <main>
 <h1>مراجعة دفعة الحركات</h1>
@@ -84,6 +101,7 @@ main{width:calc(100% - 1.5rem);max-width:76rem;box-sizing:border-box;overflow:hi
 <label id="source-label" for="source-text">نص الحركات</label>
 <textarea id="source-text" placeholder="الصق رسالة الحركات هنا زي ما هي، بالتواريخ والحسابات."></textarea>
 <button id="split-text" type="button">إضافة النص للمسودة</button>
+<details id="shared-evidence-panel"><summary>مرفقات مشتركة لعدة حركات «اختياري»</summary><p>اختر الفواتير مرة واحدة، ثم حدد من تفاصيل كل حركة الملفات التي تخصها. لا يُربط أي ملف تلقائيًا.</p><input id="shared-evidence" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple aria-label="مرفقات مشتركة للدفعة"></details>
 <section id="batch-defaults" class="batch-defaults" hidden aria-labelledby="batch-defaults-title">
 <h2 id="batch-defaults-title">راجع البيانات الناقصة قبل الإضافة</h2>
 <p id="batch-defaults-summary"></p>
@@ -124,6 +142,254 @@ main{width:calc(100% - 1.5rem);max-width:76rem;box-sizing:border-box;overflow:hi
 </section>
 </main>
 <script>
+// GENERATED_SHARED_EVIDENCE_START
+// Evidence stays in this browser profile, scoped to the authenticated user.
+// File blobs are never converted to localStorage strings or sent to a third party.
+class EvidenceDraftStore {
+  static database=null;
+  static pending=new Map();
+  constructor(scope){this.scope=String(scope||'');}
+  static open(){
+    if(!this.database)this.database=new Promise((resolve,reject)=>{
+      if(typeof indexedDB==='undefined'){reject(Error('DRAFT_STORAGE_UNAVAILABLE'));return;}
+      const request=indexedDB.open('foozix-private-evidence-v1',1);
+      request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('drafts'))request.result.createObjectStore('drafts',{keyPath:'key'});};
+      request.onerror=()=>reject(Error('DRAFT_STORAGE_UNAVAILABLE'));
+      request.onblocked=()=>reject(Error('DRAFT_STORAGE_BUSY'));
+      request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();EvidenceDraftStore.database=null;};resolve(db);};
+    }).catch(error=>{EvidenceDraftStore.database=null;throw error;});
+    return this.database;
+  }
+  key(name){return this.scope+'|'+String(name);}
+  async operation(name,mode,value){
+    if(!this.scope||!name)return mode==='read'?null:false;
+    const key=this.key(name),previous=EvidenceDraftStore.pending.get(key)||Promise.resolve();
+    const task=previous.catch(()=>{}).then(async()=>{
+      const db=await EvidenceDraftStore.open();
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction('drafts',mode==='read'?'readonly':'readwrite'),store=tx.objectStore('drafts');let result;
+        const request=mode==='read'?store.get(key):mode==='remove'?store.delete(key):store.put({key,value,updatedAt:Date.now()});
+        request.onsuccess=()=>{result=mode==='read'?(request.result?.value??null):true;};
+        tx.oncomplete=()=>resolve(result);tx.onerror=tx.onabort=()=>reject(Error('DRAFT_STORAGE_UNAVAILABLE'));
+      });
+    });
+    EvidenceDraftStore.pending.set(key,task);
+    try{return await task;}finally{if(EvidenceDraftStore.pending.get(key)===task)EvidenceDraftStore.pending.delete(key);}
+  }
+  read(name){return this.operation(name,'read');}
+  write(name,value){return this.operation(name,'write',value);}
+  remove(name){return this.operation(name,'remove');}
+}
+
+// Shared browser-side queue. Uploads evidence only; never posts financial events.
+class UploadQueue {
+  constructor({upload, fingerprint, key = () => crypto.randomUUID(), maxFiles = 30,
+    maxFileBytes = 5 * 1024 * 1024, maxTotalBytes = 50 * 1024 * 1024,
+    allowedTypes = ['image/jpeg','image/png','image/webp','application/pdf'], onChange = () => {}}) {
+    if (typeof upload !== 'function' || typeof fingerprint !== 'function') throw Error('UPLOAD_ADAPTER_REQUIRED');
+    this.upload = upload; this.fingerprint = fingerprint; this.key = key;
+    this.maxFiles = maxFiles; this.maxFileBytes = maxFileBytes; this.maxTotalBytes = maxTotalBytes;
+    this.allowedTypes = new Set(allowedTypes); this.onChange = onChange;
+    this.items = []; this.selection = Promise.resolve(); this.running = null;
+  }
+  snapshot() {
+    return this.items.map(({file, ...item}) => ({...item, recordIds:[...item.recordIds]}));
+  }
+  notify() { this.onChange(this.snapshot()); }
+  serialize(){return this.items.map(item=>({...item,recordIds:[...item.recordIds]}));}
+  restore(records){
+    const work=this.selection.then(async()=>{
+      if(this.items.length)throw Error('DRAFT_QUEUE_NOT_EMPTY');
+      if(!Array.isArray(records)||records.length>this.maxFiles)throw Error('INVALID_EVIDENCE_DRAFT');
+      const pending=[],ids=new Set(),hashes=new Set();let total=0;
+      for(const saved of records){
+        if(!saved||!/^[A-Za-z0-9_-]{12,120}$/.test(saved.id)||ids.has(saved.id)||!saved.file||typeof saved.file.arrayBuffer!=='function'||
+          !this.allowedTypes.has(saved.type)||!Number.isSafeInteger(saved.size)||saved.size<=0||saved.size>this.maxFileBytes||
+          saved.file.size!==saved.size||typeof saved.name!=='string'||!saved.name||saved.name.length>1000||
+          !['queued','uploading','failed','uploaded'].includes(saved.status))throw Error('INVALID_EVIDENCE_DRAFT');
+        const file=new File([saved.file],saved.name,{type:saved.type,lastModified:saved.file.lastModified||Date.now()}),fingerprint=await this.fingerprint(file);
+        if(fingerprint!==saved.fingerprint||hashes.has(fingerprint))throw Error('INVALID_EVIDENCE_DRAFT');
+        if(saved.status==='uploaded'&&(typeof saved.documentId!=='string'||!saved.documentId.trim()))throw Error('INVALID_EVIDENCE_DRAFT');
+        total+=saved.size;if(total>this.maxTotalBytes)throw Error('ATTACHMENTS_TOO_LARGE');ids.add(saved.id);hashes.add(fingerprint);
+        pending.push({id:saved.id,fingerprint,name:saved.name,type:saved.type,size:saved.size,
+          status:saved.status==='uploaded'?'uploaded':'queued',documentId:saved.status==='uploaded'?saved.documentId:'',
+          error:'',recordIds:Array.isArray(saved.recordIds)?saved.recordIds.filter(x=>typeof x==='string').slice(0,100):[],file});
+      }
+      this.items=pending;this.notify();return this.snapshot();
+    });
+    this.selection=work.catch(()=>{});return work;
+  }
+  add(files) {
+    // Serialize selections so two simultaneous file-picker/drop events cannot bypass limits.
+    const selection = Array.from(files || []);
+    const work = this.selection.then(async () => {
+      const pending = [], seen = new Set(this.items.map(x => x.fingerprint));
+      let total = this.items.reduce((n,x) => n+x.size,0);
+      for (const file of selection) {
+        if (!this.allowedTypes.has(file.type)) throw Error('UNSUPPORTED_FILE_TYPE');
+        if (!Number.isSafeInteger(file.size) || file.size <= 0) throw Error('INVALID_FILE_SIZE');
+        if (file.size > this.maxFileBytes) throw Error('FILE_TOO_LARGE');
+        const hash = await this.fingerprint(file);
+        if (typeof hash !== 'string' || !hash) throw Error('INVALID_FILE_FINGERPRINT');
+        if (seen.has(hash)) continue;
+        if (this.items.length + pending.length >= this.maxFiles) throw Error('TOO_MANY_FILES');
+        if (total + file.size > this.maxTotalBytes) throw Error('ATTACHMENTS_TOO_LARGE');
+        seen.add(hash); total += file.size;
+        pending.push({id:this.key(), fingerprint:hash, name:file.name, type:file.type,
+          size:file.size, status:'queued', documentId:'', error:'', recordIds:[], file});
+      }
+      // Invalid selection adds nothing; previous successful selections remain intact.
+      this.items.push(...pending); this.notify(); return this.snapshot();
+    });
+    this.selection = work.catch(() => {});
+    return work;
+  }
+  remove(id) {
+    const item = this.items.find(x => x.id === id);
+    if (!item) return false;
+    if (item.status === 'uploading') throw Error('UPLOAD_IN_PROGRESS');
+    // Removes only the pending association, never deletes evidence from private storage.
+    this.items = this.items.filter(x => x.id !== id); this.notify(); return true;
+  }
+  assign(id, recordIds) {
+    const item = this.items.find(x => x.id === id);
+    if (!item) throw Error('ATTACHMENT_NOT_FOUND');
+    if (!Array.isArray(recordIds) || recordIds.some(x => typeof x !== 'string' || !x.trim()))
+      throw Error('INVALID_RECORD_IDS');
+    item.recordIds = [...new Set(recordIds)]; this.notify();
+  }
+  async flush(onlyIds) {
+    await this.selection;
+    if (this.running) return this.running;
+    if(onlyIds!==undefined&&(!Array.isArray(onlyIds)||onlyIds.some(id=>!this.items.some(x=>x.id===id))))throw Error('ATTACHMENT_NOT_FOUND');
+    this.running = this.run(onlyIds);
+    try { return await this.running; } finally { this.running = null; }
+  }
+  async run(onlyIds) {
+    // One file per request keeps payloads bounded and retries isolated.
+    for (const item of [...this.items]) {
+      if (!this.items.includes(item) || item.status === 'uploaded'||(onlyIds!==undefined&&!onlyIds.includes(item.id))) continue;
+      item.status = 'uploading'; item.error = ''; this.notify();
+      try {
+        const result = await this.upload(item.file, {
+          idempotencyKey:item.id, fingerprint:item.fingerprint
+        });
+        if (!result || typeof result.documentId !== 'string' || !result.documentId.trim())
+          throw Error('UPLOAD_NOT_CONFIRMED');
+        item.documentId = result.documentId; item.status = 'uploaded';
+      } catch (error) {
+        item.status = 'failed'; item.error = String(error?.message || 'UPLOAD_FAILED');
+      }
+      this.notify();
+    }
+    const files = this.snapshot().filter(item=>onlyIds===undefined||onlyIds.includes(item.id));
+    return {ok:files.every(x => x.status === 'uploaded'), files};
+  }
+  referencesFor(recordId) {
+    const linked = this.items.filter(x => x.recordIds.includes(recordId));
+    if (linked.some(x => x.status !== 'uploaded')) throw Error('ATTACHMENTS_NOT_READY');
+    return [...new Set(linked.map(x => x.documentId))];
+  }
+}
+
+async function sha256File(file) {
+  const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2,'0')).join('');
+}
+
+
+class EvidencePicker {
+  constructor({upload,language=()=> 'ar',scope=()=>'',draftKey=()=>''}){this.uploadAdapter=upload;this.language=language;this.inputs=new WeakMap();this.scope=scope;this.draftKey=draftKey;}
+  mount(input){
+    if(!input)return null;
+    if(this.inputs.has(input))return this.inputs.get(input);
+    input.multiple=true;
+    const box=document.createElement('section');box.className='evidence-collection no-print';
+    box.setAttribute('aria-label',this.language()==='ar'?'المرفقات المختارة':'Selected attachments');
+    const list=document.createElement('ul'),status=document.createElement('p');status.setAttribute('role','status');
+    box.append(list,status);input.after(box);
+    const item={ready:Promise.resolve(),error:'',warning:'',queue:null,urls:new Map(),store:new EvidenceDraftStore(this.scope()),draftKey:this.draftKey(input)};
+    const render=files=>{
+      const ar=this.language()==='ar',present=new Set(files.map(x=>x.id));
+      for(const [id,url]of item.urls)if(!present.has(id)){URL.revokeObjectURL(url);item.urls.delete(id);}
+      list.replaceChildren();
+      for(const file of files){
+        const row=document.createElement('li'),name=document.createElement('span');
+        const labels={queued:ar?'في الانتظار':'Queued',uploading:ar?'جارٍ الرفع':'Uploading',uploaded:ar?'تم الرفع':'Uploaded',failed:ar?'تعذر الرفع؛ يمكن إعادة المحاولة':'Failed; retry available'};
+        name.textContent=file.name+' — '+labels[file.status];row.append(name);
+        const raw=item.queue.items.find(x=>x.id===file.id)?.file;
+        if(raw){
+          const preview=document.createElement('button');preview.type='button';preview.textContent=ar?'معاينة':'Preview';
+          preview.onclick=()=>{if(!item.urls.has(file.id))item.urls.set(file.id,URL.createObjectURL(raw));window.open(item.urls.get(file.id),'_blank','noopener,noreferrer');};row.append(preview);
+        }
+        const remove=document.createElement('button');remove.type='button';remove.textContent=ar?'إزالة':'Remove';remove.disabled=file.status==='uploading';
+        remove.setAttribute('aria-label',(ar?'إزالة ':'Remove ')+file.name);remove.onclick=async()=>{item.queue.remove(file.id);await item.persist();};row.append(remove);list.append(row);
+      }
+      status.textContent=item.error||item.warning||(files.length?(ar?`${files.length} مرفق — حتى 30 ملفًا، 5 ميجابايت للملف`:`${files.length} attachments — up to 30 files, 5 MB per file`):(ar?'مرفقات اختيارية: صور أو PDF، ويمكن إضافة ملفات أخرى.':'Optional images or PDFs; more files can be added.'));
+      const form=input.form,cash=form?.querySelector('#cashConfirm');
+      if(cash)cash.classList.toggle('hidden',form.elements.namedItem('paymentMethod')?.value!=='CASH'||files.length>0);
+    };
+    const bank=input.name==='statementFile';
+    item.assertOwner=()=>{if(String(this.scope())!==item.store.scope)throw Error('AUTH_CONTEXT_CHANGED');};
+    item.queue=new UploadQueue({upload:async(file,meta)=>{item.assertOwner();const result=await this.uploadAdapter(file,meta,input);item.assertOwner();return result;},fingerprint:sha256File,onChange:render,
+      ...(bank?{allowedTypes:['application/pdf','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/csv','image/jpeg','image/png','image/webp']}: {})});
+    this.inputs.set(input,item);
+    item.tombstone='foozix.evidence.cleared.'+item.store.key(item.draftKey);
+    item.persist=async()=>{
+      try{await item.store.write(item.draftKey,{version:1,items:item.queue.serialize()});try{sessionStorage.removeItem(item.tombstone);}catch{}item.warning='';}
+      catch{item.warning=this.language()==='ar'?'تعذر حفظ مسودة المرفقات على هذا الجهاز؛ أبقِ الصفحة مفتوحة حتى التسجيل.':'Evidence draft could not be saved on this device; keep this page open until recording.';}
+      render(item.queue.snapshot());
+    };
+    item.ready=(async()=>{
+      try{
+        let cleared=false;try{cleared=sessionStorage.getItem(item.tombstone)==='1';}catch{}
+        if(cleared){await item.store.remove(item.draftKey);try{sessionStorage.removeItem(item.tombstone);}catch{}return;}
+        const saved=await item.store.read(item.draftKey);
+        if(saved){if(saved.version!==1)throw Error('INVALID_EVIDENCE_DRAFT');await item.queue.restore(saved.items);}
+      }catch{item.warning=this.language()==='ar'?'تعذر استرجاع مسودة المرفقات؛ اختر الملفات من جديد قبل التسجيل.':'Evidence draft could not be restored; select the files again before recording.';render(item.queue.snapshot());}
+    })();
+    const capture=()=>{
+      const mime={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',csv:'text/csv'};
+      const files=Array.from(input.files||[],file=>file.type?file:new File([file],file.name,{type:mime[file.name.split('.').at(-1).toLowerCase()]||'',lastModified:file.lastModified}));input.value='';
+      if(!files.length)return item.ready;
+      item.error='';item.ready=item.ready.then(()=>item.queue.add(files)).then(async()=>{item.error='';await item.persist();},error=>{item.error=this.errorText(error);render(item.queue.snapshot());});
+      return item.ready;
+    };
+    item.capture=capture;input.addEventListener('change',capture);render([]);return item;
+  }
+  errorText(error){
+    const ar=this.language()==='ar',code=String(error?.message||error);
+    const messages={UNSUPPORTED_FILE_TYPE:'اختر صورة JPEG/PNG/WebP أو PDF.',FILE_TOO_LARGE:'الملف أكبر من 5 ميجابايت.',TOO_MANY_FILES:'الحد 30 مرفقًا للحركة.',ATTACHMENTS_TOO_LARGE:'إجمالي المرفقات أكبر من 50 ميجابايت.',INVALID_FILE_SIZE:'الملف فارغ أو غير صالح.'};
+    return ar?(messages[code]||'تعذر رفع المرفقات: '+code):code;
+  }
+  count(input){return this.inputs.get(input)?.queue.snapshot().length||input?.files?.length||0;}
+  async upload(input,onlyIds){
+    if(!input)return [];
+    const item=this.mount(input);
+    item.assertOwner();
+    if(input.files?.length)await item.capture();
+    await item.ready;if(item.error)throw Error(item.error);
+    const result=await item.queue.flush(onlyIds);
+    item.assertOwner();
+    await item.persist();
+    if(!result.ok)throw Error(this.language()==='ar'?'بعض المرفقات لم تُرفع. أعد المحاولة؛ الملفات الناجحة محفوظة.':'Some attachments failed. Retry; successful files are retained.');
+    return result.files.map(x=>x.documentId);
+  }
+  async clearDraft(input){
+    const item=this.inputs.get(input);if(!item||!item.store.scope||!item.draftKey)return;
+    try{sessionStorage.setItem(item.tombstone,'1');}catch{}
+    try{await item.store.remove(item.draftKey);try{sessionStorage.removeItem(item.tombstone);}catch{}}
+    catch{item.warning=this.language()==='ar'?'تم التسجيل؛ تعذر تنظيف المسودة المحلية.':'Recorded; local draft cleanup could not complete.';}
+  }
+}
+
+function evidenceBase64(file){
+  return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('FILE_READ_FAILED'));reader.readAsDataURL(file);});
+}
+
+const batchEvidencePicker_=new EvidencePicker({upload:async(file,meta)=>{const result=await call('document.upload',{name:file.name,mimeType:file.type,base64:await evidenceBase64(file),idempotencyKey:meta.idempotencyKey});return {documentId:result['معرف المستند']};}});
+// GENERATED_SHARED_EVIDENCE_END
+
 const statusBox=document.querySelector('#status'),preview=document.querySelector('#preview');
 const approve=document.querySelector('#approve'),execute=document.querySelector('#execute'),file=document.querySelector('#file');
 const endpoint='https://script.google.com/macros/s/AKfycbxgMmDd9VtbtSFY8H_Jd-lFtDj8ToRRhpxfBqZAuSCqCEgAS9s4NJJpj_lw3mUPh9URbQ/exec';
@@ -407,9 +673,36 @@ function matchBatchLearning(text){
   const matches=batchLearning().filter(rule=>(' '+phrase+' ').includes(' '+rule.phrase+' '));
   return matches.length===1?matches[0]:undefined;
 }
-const batchDraftKey='foozix.batch.draft.v1';
-const batchAttemptKey='foozix.batch.attempt.v1';
+let batchDraftKey='',batchAttemptKey='';
+function configureBatchDraftScope_(data){
+ const userId=String(data.currentUserId||'');if(!userId)return;
+ batchDraftKey='foozix.batch.draft.v2.'+userId;batchAttemptKey='foozix.batch.attempt.v2.'+userId;
+ if(data.canImportLegacyDraft){try{const marker='foozix.batch.legacyImported.'+userId;if(sessionStorage.getItem(marker)!=='1'){for(const [oldKey,key]of [['foozix.batch.draft.v1',batchDraftKey],['foozix.batch.attempt.v1',batchAttemptKey]])if(!sessionStorage.getItem(key)&&sessionStorage.getItem(oldKey))sessionStorage.setItem(key,sessionStorage.getItem(oldKey));sessionStorage.setItem(marker,'1');}}catch{}}
+}
+batchEvidencePicker_.scope=()=>String(lookups?.currentUserId||'');
+batchEvidencePicker_.draftKey=input=>'batch:'+String(input.dataset.evidenceDraftKey||'');
+let sharedPoolState_;
+function mountSharedPool_(){
+ const input=document.querySelector('#shared-evidence');input.dataset.evidenceDraftKey='shared';sharedPoolState_=batchEvidencePicker_.mount(input);
+ input.addEventListener('change',()=>sharedPoolState_.ready.then(()=>{refreshSharedChoices_();saveBatchDraft();}));
+ document.querySelector('#shared-evidence-panel').addEventListener('click',()=>setTimeout(()=>{refreshSharedChoices_();saveBatchDraft();},0));
+ return sharedPoolState_.ready.then(refreshSharedChoices_);
+}
+function sharedSelection_(row){try{const ids=JSON.parse(row.querySelector('[name=sharedEvidenceIds]')?.value||'[]');return Array.isArray(ids)?ids:[];}catch{return [];}}
+function refreshSharedChoices_(){
+ if(!sharedPoolState_)return;
+ const files=sharedPoolState_.queue.snapshot();
+ for(const row of document.querySelector('#rows tbody').rows){
+  const field=row.querySelector('[name=sharedEvidenceIds]'),box=row.querySelector('[data-shared-choices]');if(!field||!box)continue;
+  const selected=sharedSelection_(row).filter(id=>files.some(x=>x.id===id));field.value=JSON.stringify(selected);box.replaceChildren();
+  const title=document.createElement('legend');title.textContent='اختر المرفقات المشتركة التي تخص هذه الحركة';box.append(title);
+  for(const file of files){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value=file.id;check.checked=selected.includes(file.id);check.setAttribute('aria-label','ربط '+file.name+' بهذه الحركة');label.append(check,document.createTextNode(file.name));box.append(label);check.onchange=()=>{field.value=JSON.stringify([...box.querySelectorAll('input:checked')].map(x=>x.value));invalidateApproval();saveBatchDraft();};}
+  box.hidden=!files.length;
+ }
+}
+
 function saveBatchDraft(){
+  if(!batchDraftKey)return;
   try{
     const rows=[...document.querySelector('#rows tbody').rows].map(row=>Object.fromEntries(
       [...row.querySelectorAll('input[name],select[name]')].filter(field=>field.type!=='file'&&!field.disabled)
@@ -419,6 +712,7 @@ function saveBatchDraft(){
   }catch{}
 }
 async function restoreBatchDraft(){
+  if(!batchDraftKey)return false;
   let draft;
   try{draft=JSON.parse(sessionStorage.getItem(batchDraftKey)||'null')}catch{return false}
   if(!draft||!Array.isArray(draft.rows))return false;
@@ -474,7 +768,10 @@ async function addRow(draft={}){
   extra('noEvidenceConfirmation','تأكيد مسؤولية التسجيل النقدي دون إثبات','checkbox',false);
   const evidence=extra('evidence','إثبات الحركة «اختياري»','file','');
   evidence.accept='image/jpeg,image/png,image/webp,application/pdf';
-  evidence.onchange=()=>{delete evidence.dataset.documentId};
+  const draftIdentity=extra('evidenceDraftKey','','hidden',draft.saved?.evidenceDraftKey||crypto.randomUUID());draftIdentity.closest('label').hidden=true;
+  evidence.dataset.evidenceDraftKey=draftIdentity.value;batchEvidencePicker_.mount(evidence);
+  const sharedIds=extra('sharedEvidenceIds','','hidden',draft.saved?.sharedEvidenceIds||'[]');sharedIds.closest('label').hidden=true;
+  const sharedChoices=document.createElement('fieldset');sharedChoices.dataset.sharedChoices='';const sharedTitle=document.createElement('legend');sharedTitle.textContent='اختر المرفقات المشتركة التي تخص هذه الحركة';sharedChoices.append(sharedTitle);detailFields.append(sharedChoices);
   function extraPicker(name,label,items,id){
     const wrapper=document.createElement('label'),input=picker(items,id);
     wrapper.textContent=label;input.name=name;wrapper.append(input);detailFields.append(wrapper);return input;
@@ -483,6 +780,7 @@ async function addRow(draft={}){
   const expense=put('expenseItemId',picker(lookups.expenseItems,'معرف بند المصروف'));
   const target=extraPicker('transferTargetId','الحساب المستلم للتحويل',lookups.cashAccounts,'معرف الحساب النقدي');
   const original=extraPicker('originalId','الحركة الأصلية',[],'id');
+  const unlinkedKind=extraPicker('unlinkedReturnKind','طريقة استرداد المرتجع',[{id:'CASH','الاسم':'استرداد مبلغ نقدي أو بنكي'},{id:'CREDIT','الاسم':'رصيد لدى المورد'}],'id');unlinkedKind.value='CASH';
   const disposition=extraPicker('returnDisposition','مصير مبلغ المرتجع',[{id:'KEEP_IN_COMPANY','الاسم':'يظل في خزينة الشركة لصالح المشروع'},{id:'REFUND_CLIENT','الاسم':'استرداد ثم رد المبلغ للعميل'}],'id');
   original.disabled=true;
   const assetLocation=extra('assetLocation','موقع الأصل','text','');
@@ -495,14 +793,18 @@ async function addRow(draft={}){
     const selectedType=type.value;
     const linked=linkedReturnTypes.includes(selectedType);
     const paired=selectedType==='UNLINKED_PURCHASE_RETURN';
-    disposition.disabled=!paired;disposition.required=paired;disposition.closest('label').hidden=!paired;if(paired)details.open=true;
+    if(paired&&!['CASH','CREDIT'].includes(unlinkedKind.value))unlinkedKind.value='CASH';
+    unlinkedKind.disabled=!paired;unlinkedKind.required=paired;unlinkedKind.closest('label').hidden=!paired;
+    const creditReturn=paired&&unlinkedKind.value==='CREDIT';
+    disposition.disabled=!paired||creditReturn;disposition.required=paired&&!creditReturn;disposition.closest('label').hidden=!paired||creditReturn;if(paired)details.open=true;
     const projectType=paired||['PROJECT_EXPENSE','CUSTOMER_RECEIPT','CUSTOMER_REFUND','CUSTOMER_DIRECT_PAYMENT','PROJECT_INVOICE'].includes(type.value);
-    for(const option of payment.options)option.disabled=paired&&option.value!=='CASH';
-    if(paired&&payment.value!=='CASH'){payment.value='CASH';payment.onchange()}
+    for(const option of payment.options)option.disabled=false;
+    if(paired&&!payment.value&&!creditReturn){payment.value='CASH';payment.onchange()}
     client.required=project.required=projectType;
     client.disabled=project.disabled=!projectType;
-    party.disabled=!['PROJECT_EXPENSE','CUSTOMER_DIRECT_PAYMENT'].includes(type.value);
-    agreement.disabled=party.disabled;
+    party.disabled=!creditReturn&&!['PROJECT_EXPENSE','CUSTOMER_DIRECT_PAYMENT','SUPPLIER_PAYMENT'].includes(type.value);
+    party.required=creditReturn||type.value==='SUPPLIER_PAYMENT';
+    agreement.disabled=paired||party.disabled;
     const designReceipt=type.value==='CUSTOMER_RECEIPT'&&/(?:تصميم|ديزاين|ديزين|design)/iu.test(draft.text||draft.saved?.description||'');
     const selectedFinish=finish.value;
     const finishItems=lookups.finishItems||[];
@@ -510,9 +812,9 @@ async function addRow(draft={}){
       ['الاسم العربي','الاسم الإنجليزي'].some(key=>/تصميم|ديزاين|ديزين|design/iu.test(item[key]||''))):finishItems;
     finish.replaceChildren(...picker(selectableItems,'معرف البند').options);
     finish.value=selectedFinish;
-    finish.disabled=party.disabled&&!designReceipt;
+    finish.disabled=paired||type.value==='SUPPLIER_PAYMENT'||(party.disabled&&!designReceipt);
     if(!finish.disabled&&!party.disabled&&party.value)party.onchange();
-    payment.disabled=account.disabled=['CUSTOMER_DIRECT_PAYMENT','PROJECT_INVOICE','PURCHASE_RETURN_CREDIT'].includes(type.value);
+    payment.disabled=account.disabled=creditReturn||['CUSTOMER_DIRECT_PAYMENT','PROJECT_INVOICE','PURCHASE_RETURN_CREDIT'].includes(type.value);
     payment.required=account.required=!payment.disabled;
     employee.disabled=!['EMPLOYEE_LOAN','EMPLOYEE_LOAN_REPAYMENT','PAYROLL_PAYMENT','PARTNER_WITHDRAWAL','PARTNER_DEPOSIT'].includes(type.value);
     employee.required=!employee.disabled;
@@ -525,7 +827,7 @@ async function addRow(draft={}){
     if(chargeWasDisabled&&!charge.disabled)charge.checked=true;
     original.required=linked;original.disabled=!linked;
     for(const input of details.querySelectorAll('input'))input.disabled=paired;
-    evidence.disabled=linked||paired;
+    evidence.disabled=false;draftIdentity.disabled=false;sharedIds.disabled=false;
     row.querySelector('[name=notes]').disabled=paired;
     for(const input of row.querySelectorAll('input,select')){
       if(input.disabled){if(input.type==='checkbox')input.checked=false;else input.value=''}
@@ -541,9 +843,10 @@ async function addRow(draft={}){
       }catch(error){statusBox.textContent=error.message}
     }
   };
+  unlinkedKind.onchange=async()=>{await type.onchange();refreshSharedChoices_();};
   const remove=document.createElement('button');remove.type='button';remove.textContent='إزالة';row.insertCell().append(remove);remove.parentElement.className='remove-cell';remove.className='remove';
   const detailCell=row.insertCell();detailCell.className='row-details';detailCell.append(details);
-  remove.onclick=()=>{row.remove();invalidateApproval();saveBatchDraft()};
+  remove.onclick=()=>{batchEvidencePicker_.clearDraft(evidence).catch(()=>{});row.remove();invalidateApproval();saveBatchDraft()};
   function agreements(){
     agreement.replaceChildren(new Option('اختيار…',''));
     for(const item of lookups.agreements||[]){
@@ -590,7 +893,7 @@ async function addRow(draft={}){
       if(!field||field.disabled||field.type==='file'||value===undefined)return;
       if(field.type==='checkbox')field.checked=Boolean(value);else field.value=value;
     };
-    set('type',fields.type);await type.onchange();
+    set('type',fields.type);unlinkedKind.value=fields.unlinkedReturnKind||'CASH';await type.onchange();
     set('clientId',fields.clientId);client.onchange();
     set('projectId',fields.projectId);project.onchange();
     set('partyId',fields.partyId);party.onchange();
@@ -598,7 +901,7 @@ async function addRow(draft={}){
     for(const [name,value] of Object.entries(fields)){
       if(!['type','clientId','projectId','partyId','paymentMethod'].includes(name))set(name,value);
     }
-    return;
+    refreshSharedChoices_();return;
   }
   type.onchange();
   if(draft.text){
@@ -695,6 +998,7 @@ async function addRow(draft={}){
       String(x['الاسم']).toUpperCase().split(/[^A-Z]+/).includes(draft.bank));
     if(matching.length===1){payment.value='BANK_TRANSFER';payment.onchange();account.value=matching[0]['معرف الحساب النقدي']}
   }
+  refreshSharedChoices_();
 }
 const batchEditor=document.querySelector('#batch-editor');
 batchEditor.addEventListener('input',()=>{invalidateApproval();saveBatchDraft()});
@@ -865,6 +1169,13 @@ async function addParsedBatch(parsed){
     (parsed.totals.length?' سطور الإجمالي للمراجعة فقط: '+parsed.totals.join('، ')+'.':'');
 }
 document.querySelector('#split-text').onclick=async()=>{
+  const splitButton=document.querySelector('#split-text');if(splitButton.disabled)return;
+  splitButton.disabled=true;
+  try{
+  const fresh=await call('directConnection.lookups',{});
+  if(!fresh||!Array.isArray(fresh.projects)||!Array.isArray(fresh.clients))throw Error('تعذر تحديث المشروعات والعملاء. أعد المحاولة دون إعادة تحميل الصفحة.');
+  if(String(fresh.currentUserId||'')!==String(lookups?.currentUserId||''))throw Error('تغير المستخدم؛ افتح جلسة صحيحة قبل تجهيز الدفعة.');
+  lookups=fresh;
   const parsed=parseBatchText(document.querySelector('#source-text').value,lookups.projects,lookups.clients);
   const body=document.querySelector('#rows tbody');
   if(!parsed.drafts.length){statusBox.textContent='الصق نص الحركات أولاً.';return}
@@ -884,6 +1195,8 @@ document.querySelector('#split-text').onclick=async()=>{
   }
   defaultsPanel.hidden=true;pendingParsedBatch=undefined;
   await addParsedBatch(parsed);
+  }catch(error){statusBox.textContent=error.message||String(error);}
+  finally{splitButton.disabled=false;}
 };
 document.querySelector('#apply-batch-defaults').onclick=async()=>{
   if(!pendingParsedBatch)return;
@@ -916,35 +1229,29 @@ document.querySelector('#batch-editor').onsubmit=async event=>{
       if(get('markupRate').value!=='')item.markupRate=Number(get('markupRate').value)/100;
       item.taxable=get('taxable').checked;item.taxRate=Number(get('taxRate').value)/100;
       item.noEvidenceConfirmation=get('noEvidenceConfirmation').checked;
-      const incoming=['CUSTOMER_RECEIPT','EMPLOYEE_LOAN_REPAYMENT','PARTNER_DEPOSIT','BANK_INTEREST','PURCHASE_RETURN_CASH'].includes(item.type);
+      const incoming=['CUSTOMER_RECEIPT','EMPLOYEE_LOAN_REPAYMENT','PARTNER_DEPOSIT','BANK_INTEREST','OTHER_INCOME','PURCHASE_RETURN_CASH'].includes(item.type);
       if(item.type==='CUSTOMER_DIRECT_PAYMENT')item.paymentMethod='DIRECT_CLIENT';
       else if(!['PROJECT_INVOICE','PURCHASE_RETURN_CREDIT'].includes(item.type))item[incoming?'targetAccountId':'sourceAccountId']=get('accountId').value;
       if(linkedReturnTypes.includes(item.type)){
         item.originalId=get('originalId').value;
         item.originalVersion=returnSources?.find(x=>x.id===item.originalId)?.version;
       }
-      if(item.type==='UNLINKED_PURCHASE_RETURN')item.returnDisposition=get('returnDisposition').value;
+      if(item.type==='UNLINKED_PURCHASE_RETURN'){
+        item.unlinkedReturnKind=get('unlinkedReturnKind').value;
+        if(item.unlinkedReturnKind==='CREDIT'){item.paymentMethod='SUPPLIER_CREDIT';delete item.sourceAccountId;}
+        else item.returnDisposition=get('returnDisposition').value;
+      }
       if(item.type==='INTERNAL_TRANSFER')item.targetAccountId=get('transferTargetId').value;
       if(item.expenseItemId){
         const expense=lookups.expenseItems.find(x=>x['معرف بند المصروف']===item.expenseItemId);
         item.expenseGroup=expense['المجموعة الرئيسية'];item.expenseSubcategory=expense['البند الفرعي'];
       }
-      const evidence=get('evidence'),attachment=evidence.files[0];
-      if(attachment){
-        if(attachment.size>5*1024*1024)throw Error('المرفق أكبر من 5 ميجابايت.');
-        if(!evidence.dataset.documentId){
-          const data=await new Promise((resolve,reject)=>{
-            const reader=new FileReader();
-            reader.onload=()=>resolve(String(reader.result).split(',')[1]);
-            reader.onerror=()=>reject(Error('تعذر قراءة المرفق.'));
-            reader.readAsDataURL(attachment);
-          });
-          const result=await call('document.upload',{name:attachment.name,mimeType:attachment.type,base64:data});
-          evidence.dataset.documentId=result['معرف المستند'];
-          if(!evidence.dataset.documentId)throw Error('تعذر تأكيد رفع المرفق.');
-        }
-        item.documentId=evidence.dataset.documentId;
-      }
+      const ownDocuments=await batchEvidencePicker_.upload(get('evidence'));
+      const sharedIds=sharedSelection_(row);
+      const sharedDocuments=sharedIds.length?await batchEvidencePicker_.upload(document.querySelector('#shared-evidence'),sharedIds):[];
+      item.documentIds=[...new Set([...ownDocuments,...sharedDocuments])];
+      if(item.documentIds.length>30)throw Error('الحد 30 مرفقًا للحركة، شامل المرفقات المشتركة.');
+      item.documentId=item.documentIds[0]||'';
       rows.push(item);
     }
     const result=await call('directConnection.preview',{transactions:rows});
@@ -956,8 +1263,12 @@ document.querySelector('#batch-editor').onsubmit=async event=>{
 async function call(action,payload){
   const sessionToken=localStorage.getItem('foozix.session');
   if(!sessionToken)throw Error('سجّل الدخول إلى FOOZIX من نفس المتصفح أولًا.');
-  const response=await fetch(endpoint,{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,payload,sessionToken})});
-  const result=await response.json();
+  const controller=new AbortController();let timer;
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();const error=Error(action==='directConnection.execute'?'لم يصل تأكيد التسجيل في المهلة المحددة. نتيجة الدفعة غير محسومة؛ استخدم متابعة نفس الدفعة، ولا تنشئها من جديد.':'تأخر الرد. مسودتك محفوظة؛ أعد محاولة نفس الإجراء.');error.code='BATCH_CONNECTION_TIMEOUT';reject(error);},action==='directConnection.execute'?90000:45000);});
+  let response,result;
+  try{({response,result}=await Promise.race([(async()=>{const response=await fetch(endpoint,{method:'POST',credentials:'omit',cache:'no-store',signal:controller.signal,headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,payload,sessionToken})});return {response,result:await response.json()};})(),timeout]));}
+  finally{clearTimeout(timer);}
+  if(localStorage.getItem('foozix.session')!==sessionToken)throw Error('تغير المستخدم؛ افتح جلستك الصحيحة لمتابعة نفس الدفعة.');
   if(!response.ok||!result.ok){
     const error=new Error(result.messageAr||'تعذر تنفيذ الطلب.');
     error.code=result.code;error.requestId=result.requestId;error.batchRow=result.batchRow;
@@ -1024,6 +1335,9 @@ approve.onclick=async()=>{
   }catch(error){statusBox.textContent=batchFailure(error);approve.disabled=false;file.disabled=false;controls.disabled=false}
 };
 function finishBatch(results){
+  batchEvidencePicker_.clearDraft(document.querySelector('#shared-evidence')).catch(()=>{});
+  if(sharedPoolState_)for(const item of sharedPoolState_.queue.snapshot())sharedPoolState_.queue.remove(item.id);
+  document.querySelectorAll('#rows [name=evidence]').forEach(input=>batchEvidencePicker_.clearDraft(input).catch(()=>{}));
   grantId=transactions=previewFingerprint=pendingParsedBatch=undefined;
   batchEditor.reset();document.querySelector('#rows tbody').replaceChildren();
   document.querySelector('#source-text').value='';defaultsPanel.hidden=true;warningPanel.hidden=true;
@@ -1064,7 +1378,7 @@ const requestedBatchId=(()=>{
   return /^[a-f0-9-]{36}$/.test(value)?value:'';
 })();
 call('directConnection.lookups',{}).then(async data=>{
-  lookups=data;const restored=await restoreBatchDraft();
+  lookups=data;configureBatchDraftScope_(data);await mountSharedPool_();const restored=await restoreBatchDraft();refreshSharedChoices_();
   try{grantId=requestedBatchId||sessionStorage.getItem(batchAttemptKey)||undefined}catch{grantId=requestedBatchId||undefined}
   if(grantId){
     const resumed=await call('directConnection.batch.resume',{id:grantId});
@@ -1075,5 +1389,6 @@ call('directConnection.lookups',{}).then(async data=>{
   controls.disabled=false;
   statusBox.textContent=restored?'رجعت مسودتك. راجع المرفقات وسجل الحركات لو كنت ضغطت تسجيل قبل التحديث.':'أضف حركة أو الصق النص لتجهيز المسودة.';
 }).catch(error=>{statusBox.textContent=error.message});
+// DURABLE_EVIDENCE_HOST_V1
 </script>
 </html>
