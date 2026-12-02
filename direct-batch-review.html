@@ -671,7 +671,7 @@ function classifyBatchMovement(text, movementTypes){
   return has(/(?:^| )فاتوره(?: |$)/u)?'PROJECT_EXPENSE':'';
 }
 function batchFinishItem(text, items){
-  const normalized=normalizeBatchSearch(text).replace(/(?:^| )بنتء(?= |$)/gu,' بناء').replace(/(?:^| )موان(?= |$)/gu,' مون').trim();
+  const normalized=normalizeBatchSearch(text).replace(/(?:^| )بنتء(?= |$)/gu,' بناء').replace(/(?:^| )موان(?= |$)/gu,' مون').replace(/(?:^| )مقاشه(?= |$)/gu,' نقاشه').replace(/بعد تخفيض النقل/gu,' ').replace(/فاتور[هة]\s+(?:ب\s*قيم[هة]\s*)?/gu,' ').replace(/ب\s*قيم[هة]/gu,' ').replace(/\s+/gu,' ').trim();
   const names=['الاسم العربي','الاسم الإنجليزي','الاسم','الوصف'];
   const exact=(items||[]).filter(item=>names.some(name=>
     normalized&&normalizeBatchSearch(item[name])===normalized));
@@ -688,7 +688,7 @@ function batchFinishItem(text, items){
     [/(?:صب خرسانه|يوميه مباني)/u,/^اعمال البناء مصنعيات$/u],
     [/(?:تركيب|مصنعيه|مصنعيات).*(?:نوافير|نافوره)/u,/^اعمال تنسيق المواقع مصنعيات$/u],
     [/(?:نوافير|نافوره)/u,/^اعمال تنسيق المواقع مشتريات$/u],
-    [/مبيض|محاره/u,/^اعمال المحاره مصنعيات$/u],
+    [/^(?!.*(?:مون|مشتريات|خامات|اديبوند)).*(?:مبيض|محاره)/u,/^اعمال المحاره مصنعيات$/u],
     [/حوض|ستانلس/u,/^اعمال السباكه مشتريات$/u],
     [/^(?!.*(?:مون|مشتريات|خامات|جوتن|فاتوره)).*(?:^| )(?:نقاش|نقاشه)(?: |$)/u,/^اعمال الدهانات مصنعيات$/u],
     [/(?:دف(?:عه|عات)|تركيب|مصنعيه|مصنعيات).*رخام|رخام.*(?:تلفزيون|تليفزيون|مكتبه|كونسول)/u,/^اعمال الرخام(?: والجرانيت والاحجار)? مصنعيات$/u],
@@ -722,7 +722,8 @@ function batchFinishItem(text, items){
     [/مشتريات كهرباء|مون كهرباء|خامات كهرباء/u,/^(?:مشتريات كهرباء|الكهرباء|كهرباء|electrical materials)$/u],
     [/نقل مون|مصاريف نقل/u,/^(?:نقل|النقل|مصاريف نقل|transport)$/u],
     [/محابس دفن|مشتريات سباكه/u,/^(?:مشتريات سباكه|السباكه|سباكه|plumbing materials)$/u],
-    [/مون تغليف|مون تقفيل|سيليكون|اديبوند/u,/^(?:مون|مون وخامات|مون وخمات|materials)$/u]
+    [/مون تغليف|مون تقفيل|سيليكون|اديبوند/u,/^اعمال البناء مشتريات المون والخامات$/u],
+    [/(?:اكراميه|اكرامية|اكراميات)/u,/^مصروفات الموقع$/u]
     ,[/^مون(?: |$)/u,/^اعمال البناء مشتريات المون والخامات$/u]
   ];
   for(const [phrase,label] of rules){
@@ -735,7 +736,7 @@ function batchFinishItem(text, items){
 function summarizeBatchDescription(text){
   const normalized=text.replace(/^(?:(?:تم\s+)?(?:استلمنا|استلمت|استلام|تحصيل)|وصلنا|قبضنا|دفعنا)\s+(?:مبلغ\s+)?/u,'')
     .replace(/^(?:مصروف مشروع|دفع مورد|دفع مقاول)\s*[:،–—-]?\s*/u,'')
-    .replace(/^فاتور[هة]\s+ب\s?قيم[هة](?=\s|$)/u,'فاتورة')
+    .replace(/^فاتور[هة]\s+((?:(?:مون|نقل)\s+)?)ب\s*قيم[هة](?=\s|$)/u,'فاتورة $1')
     .replace(/(?:^|\s)(?:بتاريخ|تاريخ)\s+\d{1,2}[/-]\d{1,2}(?:[/-]\d{4})?(?=\s|$)/gu,' ')
     .replace(/\s+(?:في|من|لدى|من\s+حساب|على\s+حساب)\s*$/u,'');
   const result=normalized.replace(/\s+/g,' ').replace(/^[\s،,:؛/—–-]+|[\s،,:؛/—–-]+$/g,'').trim();
@@ -878,6 +879,7 @@ async function addRow(draft={}){
     if(paired&&!['CASH','CREDIT'].includes(unlinkedKind.value))unlinkedKind.value='CASH';
     unlinkedKind.disabled=!paired;unlinkedKind.required=paired;unlinkedKind.closest('label').hidden=!paired;
     const creditReturn=paired&&unlinkedKind.value==='CREDIT';
+    if(paired&&!creditReturn&&!disposition.value)disposition.value='KEEP_IN_COMPANY';
     disposition.disabled=!paired||creditReturn;disposition.required=paired&&!creditReturn;disposition.closest('label').hidden=!paired||creditReturn;if(paired)details.open=true;
     const projectType=paired||['PROJECT_EXPENSE','CUSTOMER_RECEIPT','CUSTOMER_REFUND','CUSTOMER_DIRECT_PAYMENT','PROJECT_INVOICE'].includes(type.value);
     for(const option of payment.options)option.disabled=false;
@@ -1151,7 +1153,7 @@ function parseBatchText(raw, projects=[], clients=[]){
       if(Number.isFinite(checked.getTime())&&checked.toISOString().slice(0,10)===candidate)rowDate=candidate;
     }
     const amountFirst=text.match(/^(?:[-•]\s*)?(\d+(?:\.\d{1,2})?)(?=\s|ج|$)/u);
-    const invoice=text.match(/فاتور[هة]\s+ب\s?قيم[هة]\s+(\d+(?:\.\d{1,2})?)(?=\s|ج|$)/u);
+    const invoice=text.match(/فاتور[هة]\s+(?:(?:مون|نقل)\s+)?ب\s*قيم[هة]\s+(\d+(?:\.\d{1,2})?)(?=\s|ج|$)/u);
     const receipt=text.match(/(?:(?:تحصيل|استلمنا|استلمت|(?:تم\s+)?استلام)\s+(?:مبلغ\s+)?)(\d+(?:\.\d{1,2})?)(?=\s|ج|$)/u);
     const currencyAmounts=[...text.matchAll(/(?<![\p{L}\p{N}/])(\d+(?:\.\d{1,2})?)(?=\s*(?:جنيه(?:ا)?|ج\.?|EGP)(?:\s|$))/giu)];
     const candidateAmounts=[amountFirst,invoice,receipt,...currencyAmounts].filter(Boolean);
@@ -1164,7 +1166,7 @@ function parseBatchText(raw, projects=[], clients=[]){
       const project=heading&&resolveProject(heading[1]+' '+heading[2]);
       if(project){projectContext=project;lastMovement=undefined;continue}
     }
-    if(!amount&&!amountConflict&&pending){
+    if(!amount&&!amountConflict&&pending&&!isInvoice){
       pending.text+=' '+line;
       pending.description+=' '+line.replace(/\b(?:CIB|QNB)\b/gi,' ').trim();
       const previousBank=pending.explicitBank;
