@@ -388,6 +388,29 @@ function evidenceBase64(file){
   return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('FILE_READ_FAILED'));reader.readAsDataURL(file);});
 }
 
+// One sale form contract for individual, batch and correction hosts.
+class SiteSaleFields {
+ static html(ar=true){const t=(a,e)=>ar?a:e;return '<fieldset data-site-sale-fields class="field-wide"><legend>'+t('بيع خامات الموقع','Site material sale')+'</legend><p>'+t('حصيلة البيع تدخل الحساب المختار. البيع لصالح العميل يزيد رصيده ولا يعكس نسبة الشركة.','Proceeds enter the selected account. Client-beneficiary proceeds increase client funds without reversing the company fee.')+'</p><div class="form-grid details-grid">'+
+ '<label>'+t('حصيلة البيع لصالح','Proceeds belong to')+'<select name="saleBeneficiary" required><option value=""></option><option value="CLIENT">'+t('العميل — تزيد رصيده','Client — increase client funds')+'</option><option value="COMPANY">'+t('الشركة — لا تزيد رصيد العميل','Company — no client credit')+'</option></select></label>'+
+ '<label>'+t('مالك الخامات قبل البيع','Owner before the sale')+'<select name="saleMaterialOwner" required><option value=""></option><option value="CLIENT">'+t('العميل','Client')+'</option><option value="COMPANY">'+t('الشركة','Company')+'</option></select></label>'+
+ '<label class="check-line"><input name="saleOwnershipConfirmed" type="checkbox" required><span>'+t('أؤكد ملكية الخامات المحددة حسب مستندات الموقع','I confirm the stated ownership using the site records')+'</span></label>'+
+ '<label class="check-line" data-sale-assignment><input name="saleAssignmentConfirmed" type="checkbox"><span>'+t('العميل وافق أن حصيلة خاماته لصالح الشركة','The client authorized the company to retain the proceeds as its own income')+'</span></label>'+
+ '<label data-sale-cost>'+t('حالة تكلفة خامات الشركة','Company material carrying value')+'<select name="saleCostBasis"><option value="UNKNOWN">'+t('غير محددة — تسجيل المبلغ قيد التقييم، دون اعتباره ربحًا','Unknown — hold proceeds pending valuation, do not assume profit')+'</option><option value="ZERO">'+t('سبق تحميل تكلفتها بالكامل — خردة بلا قيمة دفترية','Previously fully expensed — scrap with no carrying value')+'</option><option value="INVENTORY">'+t('مخزون مسجل وله تكلفة مثبتة','Recorded inventory with evidenced cost')+'</option></select></label>'+
+ '<label class="check-line" data-sale-zero><input name="saleZeroCostConfirmed" type="checkbox"><span>'+t('أؤكد أن التكلفة سبق احتسابها بالكامل ولا توجد قيمة مخزون أو أصل متبقية','The cost was already fully expensed; no inventory or asset carrying value remains')+'</span></label>'+
+ '<label data-sale-value>'+t('القيمة الدفترية للخامات المباعة بالجنيه','Carrying value of sold materials in EGP')+'<input name="saleCarryingValue" type="number" min="0" step=".01"></label>'+
+ '<label data-sale-reference>'+t('مرجع إثبات تكلفة المخزون','Inventory cost evidence reference')+'<input name="saleCostReference" type="text"></label>'+
+ '<label class="check-line"><input name="saleTaxConfirmed" type="checkbox" required><span>'+t('أؤكد أن البيع غير خاضع لضريبة حسب مستنداته؛ المعاملة الضريبية تحتاج مراجعة منفصلة','I confirm that tax is not applicable under the supporting records; taxable sales require separate review')+'</span></label></div></fieldset>';}
+ static refresh(root,enabled=true){if(!root)return;const doc=root.ownerDocument;if(!doc.getElementById('site-sale-field-styles')){const style=doc.createElement('style');style.id='site-sale-field-styles';style.textContent='[data-site-sale-fields]{grid-column:1/-1;min-width:0;box-sizing:border-box;margin:.5rem 0;padding:.75rem;border:1px solid #d4e7e2;border-radius:12px;background:#f6fbf9}[data-site-sale-fields]>.details-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}#rows [data-site-sale-fields] label.check-line,[data-site-sale-fields] label.check-line{display:flex;grid-column:1/-1;align-items:flex-start;gap:.5rem;min-width:0;white-space:normal;line-height:1.6}[data-site-sale-fields] input[type=checkbox]{width:1.1rem;min-width:1.1rem;height:1.1rem;flex:0 0 1.1rem}[data-site-sale-fields] [hidden]{display:none!important}@media(max-width:600px){[data-site-sale-fields]>.details-grid{grid-template-columns:minmax(0,1fr)}}';doc.head.append(style);}root.hidden=!enabled;root.style.display=enabled?'':'none';for(const field of root.querySelectorAll('input,select'))field.disabled=!enabled;if(!enabled)return;
+ const get=name=>root.querySelector('[name="'+name+'"]'),company=get('saleMaterialOwner').value==='COMPANY',assignment=!company&&get('saleBeneficiary').value==='COMPANY',mode=get('saleCostBasis').value;
+ if(root.dataset.saleOwner!==undefined&&root.dataset.saleOwner!==get('saleMaterialOwner').value){get('saleOwnershipConfirmed').checked=false;get('saleAssignmentConfirmed').checked=false;}if(root.dataset.saleBeneficiary!==undefined&&root.dataset.saleBeneficiary!==get('saleBeneficiary').value)get('saleAssignmentConfirmed').checked=false;if(root.dataset.saleCostMode!==undefined&&root.dataset.saleCostMode!==mode)get('saleZeroCostConfirmed').checked=false;root.dataset.saleOwner=get('saleMaterialOwner').value;root.dataset.saleBeneficiary=get('saleBeneficiary').value;root.dataset.saleCostMode=mode;
+ const show=(selector,visible)=>{const label=root.querySelector(selector);label.hidden=!visible;label.style.display=visible?'':'none';for(const field of label.querySelectorAll('input,select'))field.disabled=!visible;};
+ show('[data-sale-assignment]',assignment);get('saleAssignmentConfirmed').required=assignment;show('[data-sale-cost]',company);show('[data-sale-zero]',company&&mode==='ZERO');get('saleZeroCostConfirmed').required=company&&mode==='ZERO';show('[data-sale-value]',company&&mode==='INVENTORY');show('[data-sale-reference]',company&&mode==='INVENTORY');get('saleCarryingValue').required=get('saleCostReference').required=company&&mode==='INVENTORY';
+ get('saleBeneficiary').setCustomValidity(company&&get('saleBeneficiary').value==='CLIENT'?'نقل خامات الشركة لصالح العميل يحتاج معالجة منفصلة، راجع الملكية والمستفيد.':'');
+ }
+ static read(root){const get=name=>root.querySelector('[name="'+name+'"]'),value=name=>get(name).value,checked=name=>get(name).checked,company=value('saleMaterialOwner')==='COMPANY',mode=value('saleCostBasis');return {version:1,beneficiary:value('saleBeneficiary'),materialOwner:value('saleMaterialOwner'),ownershipEvidenceRef:checked('saleOwnershipConfirmed')?'USER_CONFIRMED_SITE_OWNERSHIP':'',benefitAssignmentEvidenceRef:!company&&value('saleBeneficiary')==='COMPANY'&&checked('saleAssignmentConfirmed')?'OWNER_CONFIRMED_ASSIGNMENT':'',taxStatus:checked('saleTaxConfirmed')?'NOT_APPLICABLE':'UNKNOWN',taxPolicyRef:checked('saleTaxConfirmed')?'USER_DECLARED_NOT_APPLICABLE':'',materialClass:company&&mode==='ZERO'?'EXPENSED_SCRAP':company&&mode==='INVENTORY'?'INVENTORY':'',carryingAmountMinor:company&&mode==='ZERO'&&checked('saleZeroCostConfirmed')?0:company&&mode==='INVENTORY'&&value('saleCarryingValue')!==''?Math.round(Number(value('saleCarryingValue'))*100):null,carryingValueEvidenceRef:company&&mode==='ZERO'&&checked('saleZeroCostConfirmed')?'USER_CONFIRMED_ALREADY_EXPENSED':company&&mode==='INVENTORY'?value('saleCostReference').trim():''};}
+ static hydrate(root,data){if(typeof data==='string')data=JSON.parse(data);const set=(name,value)=>{const field=root.querySelector('[name="'+name+'"]');if(field.type==='checkbox')field.checked=Boolean(value);else field.value=value??'';};set('saleBeneficiary',data.beneficiary);set('saleMaterialOwner',data.materialOwner);set('saleOwnershipConfirmed',data.ownershipEvidenceRef);set('saleAssignmentConfirmed',data.benefitAssignmentEvidenceRef);set('saleTaxConfirmed',data.taxStatus==='NOT_APPLICABLE'&&data.taxPolicyRef);set('saleCostBasis',data.materialClass==='EXPENSED_SCRAP'?'ZERO':data.materialClass==='INVENTORY'?'INVENTORY':'UNKNOWN');set('saleZeroCostConfirmed',data.carryingAmountMinor===0&&data.materialClass==='EXPENSED_SCRAP'&&data.carryingValueEvidenceRef);set('saleCarryingValue',data.carryingAmountMinor===null||data.carryingAmountMinor===undefined?'':data.carryingAmountMinor/100);set('saleCostReference',data.carryingValueEvidenceRef);delete root.dataset.saleOwner;delete root.dataset.saleBeneficiary;delete root.dataset.saleCostMode;this.refresh(root,true);}
+}
+
 const batchEvidencePicker_=new EvidencePicker({upload:async(file,meta)=>{const result=await call('document.upload',{name:file.name,mimeType:file.type,base64:await evidenceBase64(file),idempotencyKey:meta.idempotencyKey});return {documentId:result['معرف المستند']};}});
 // GENERATED_SHARED_EVIDENCE_END
 
@@ -846,6 +869,7 @@ async function addRow(draft={}){
   const tax=extra('taxRate','نسبة الضريبة %','number','14');tax.min='0';tax.max='100';tax.step='.01';
   extra('taxInvoiceNumber','رقم الفاتورة الضريبية','text','');
   extra('taxInvoiceDate','تاريخ الفاتورة الضريبية','date','');
+  const independent=extra('confirmDuplicate','أؤكد أنها حركة مستقلة إذا تشابه التاريخ والمبلغ مع تسجيل آخر','checkbox',false);
   extra('noEvidenceConfirmation','تأكيد مسؤولية التسجيل النقدي دون إثبات','checkbox',false);
   const evidence=extra('evidence','إثبات الحركة «اختياري»','file','');
   evidence.accept='image/jpeg,image/png,image/webp,application/pdf';
@@ -866,6 +890,7 @@ async function addRow(draft={}){
   original.disabled=true;
   const assetLocation=extra('assetLocation','موقع الأصل','text','');
   extra('clientAccount','حساب / مرجع العميل','text','آخر');
+  const saleHolder=document.createElement('div');saleHolder.innerHTML=SiteSaleFields.html(true);const saleFields=saleHolder.firstElementChild;detailFields.append(saleFields);SiteSaleFields.refresh(saleFields,false);saleFields.addEventListener('change',()=>SiteSaleFields.refresh(saleFields,type.value==='SITE_MATERIAL_SALE'));
   const charge=extra('chargeClient','يُحمّل على العميل','checkbox',true);
   const company=detailFields.querySelector('[name=companyBears]');
   charge.onchange=()=>{if(charge.checked)company.checked=false};
@@ -881,14 +906,14 @@ async function addRow(draft={}){
     const creditReturn=paired&&unlinkedKind.value==='CREDIT';
     if(paired&&!creditReturn&&!disposition.value)disposition.value='KEEP_IN_COMPANY';
     disposition.disabled=!paired||creditReturn;disposition.required=paired&&!creditReturn;disposition.closest('label').hidden=!paired||creditReturn;if(paired)details.open=true;
-    const projectType=paired||['PROJECT_EXPENSE','CUSTOMER_RECEIPT','CUSTOMER_REFUND','CUSTOMER_DIRECT_PAYMENT','PROJECT_INVOICE'].includes(type.value);
+    const projectType=paired||['PROJECT_EXPENSE','CUSTOMER_RECEIPT','CUSTOMER_REFUND','CUSTOMER_DIRECT_PAYMENT','PROJECT_INVOICE','SITE_MATERIAL_SALE'].includes(type.value);
     for(const option of payment.options)option.disabled=false;
     if(paired&&!payment.value&&!creditReturn){payment.value='CASH';payment.onchange()}
     client.required=project.required=projectType;
     client.disabled=project.disabled=!projectType;
-    party.disabled=!creditReturn&&!['PROJECT_EXPENSE','CUSTOMER_DIRECT_PAYMENT','SUPPLIER_PAYMENT'].includes(type.value);
-    party.required=creditReturn||type.value==='SUPPLIER_PAYMENT';
-    agreement.disabled=paired||party.disabled;
+    party.disabled=!creditReturn&&!['PROJECT_EXPENSE','CUSTOMER_DIRECT_PAYMENT','SUPPLIER_PAYMENT','SITE_MATERIAL_SALE'].includes(type.value);
+    party.required=creditReturn||type.value==='SUPPLIER_PAYMENT';if(type.value==='SITE_MATERIAL_SALE')party.closest('label').firstChild.textContent='المشتري «اختياري»';else party.closest('label').firstChild.textContent='المورد';
+    agreement.disabled=paired||party.disabled||type.value==='SITE_MATERIAL_SALE';
     const designReceipt=type.value==='CUSTOMER_RECEIPT'&&/(?:تصميم|ديزاين|ديزين|design)/iu.test(draft.text||draft.saved?.description||'');
     const selectedFinish=finish.value;
     const finishItems=lookups.finishItems||[];
@@ -896,7 +921,7 @@ async function addRow(draft={}){
       ['الاسم العربي','الاسم الإنجليزي'].some(key=>/تصميم|ديزاين|ديزين|design/iu.test(item[key]||''))):finishItems;
     finish.replaceChildren(...picker(selectableItems,'معرف البند').options);
     finish.value=selectedFinish;
-    finish.disabled=paired||type.value==='SUPPLIER_PAYMENT'||(party.disabled&&!designReceipt);
+    finish.disabled=paired||['SUPPLIER_PAYMENT','SITE_MATERIAL_SALE'].includes(type.value)||(party.disabled&&!designReceipt);
     if(!finish.disabled&&!party.disabled&&party.value)party.onchange();
     payment.disabled=account.disabled=creditReturn||['CUSTOMER_DIRECT_PAYMENT','PROJECT_INVOICE','PURCHASE_RETURN_CREDIT'].includes(type.value);
     payment.required=account.required=!payment.disabled;
@@ -906,15 +931,17 @@ async function addRow(draft={}){
     for(const field of [party,agreement,finish,expense])field.closest('td').hidden=field.disabled;
     target.disabled=type.value!=='INTERNAL_TRANSFER';target.required=!target.disabled;
     assetLocation.disabled=type.value!=='FIXED_ASSET_PURCHASE';
+    for(const input of [markup,tax,detailFields.querySelector('[name=taxable]'),detailFields.querySelector('[name=taxInvoiceNumber]'),detailFields.querySelector('[name=taxInvoiceDate]')]){input.disabled=paired||type.value==='SITE_MATERIAL_SALE';input.closest('label').style.display=type.value==='SITE_MATERIAL_SALE'?'none':'';}
     const chargeWasDisabled=allocationWasDisabled;
     charge.disabled=company.disabled=!['PROJECT_EXPENSE','CUSTOMER_DIRECT_PAYMENT'].includes(type.value);
     if(chargeWasDisabled&&!charge.disabled)charge.checked=true;
     original.required=linked;original.disabled=!linked;
-    evidence.disabled=false;draftIdentity.disabled=false;sharedIds.disabled=false;
+    evidence.disabled=false;draftIdentity.disabled=false;sharedIds.disabled=false;independent.disabled=false;
     row.querySelector('[name=notes]').disabled=paired;
     for(const input of row.querySelectorAll('input,select')){
       if(input.disabled){if(input.type==='checkbox')input.checked=false;else input.value=''}
     }
+    SiteSaleFields.refresh(saleFields,type.value==='SITE_MATERIAL_SALE');if(type.value==='SITE_MATERIAL_SALE')details.open=true;
     original.replaceChildren(new Option('اختيار…',''));
     if(linked){
       try{
@@ -985,6 +1012,7 @@ async function addRow(draft={}){
     for(const [name,value] of Object.entries(fields)){
       if(!['type','clientId','projectId','partyId','paymentMethod'].includes(name))set(name,value);
     }
+    if(type.value==='SITE_MATERIAL_SALE'){if(fields.saleMeta)SiteSaleFields.hydrate(saleFields,fields.saleMeta);else{delete saleFields.dataset.saleOwner;delete saleFields.dataset.saleBeneficiary;delete saleFields.dataset.saleCostMode;SiteSaleFields.refresh(saleFields,true);}}
     refreshSharedChoices_();return;
   }
   type.onchange();
@@ -1031,7 +1059,7 @@ async function addRow(draft={}){
       const suggestedItem=learnedItem||matchedItem?.['معرف البند'];
       if([...finish.options].some(option=>option.value===suggestedItem))finish.value=suggestedItem;
     }
-    const matchedParty=findBatchMatch(draft.text,lookups.parties,'معرف الطرف',names)||batchPartyMatch_(draft.text,lookups.parties,finish.value);
+    const matchedParty=type.value==='SITE_MATERIAL_SALE'?batchPartyMatch_(draft.text,lookups.parties,''):(findBatchMatch(draft.text,lookups.parties,'معرف الطرف',names)||batchPartyMatch_(draft.text,lookups.parties,finish.value));
     if(matchedParty&&!party.disabled){party.value=matchedParty['معرف الطرف'];party.onchange()}
     const learning=document.createElement('div');
     learning.className='learning-controls';
@@ -1259,7 +1287,7 @@ document.querySelector('#split-text').onclick=async()=>{
   const splitButton=document.querySelector('#split-text');if(splitButton.disabled)return;
   splitButton.disabled=true;
   try{
-  const fresh=await call('directConnection.lookups',{});
+  const fresh=await call('directConnection.lookups',{entryCapabilities:['SITE_MATERIAL_SALE_V1']});
   if(!fresh||!Array.isArray(fresh.projects)||!Array.isArray(fresh.clients))throw Error('تعذر تحديث المشروعات والعملاء. أعد المحاولة دون إعادة تحميل الصفحة.');
   if(String(fresh.currentUserId||'')!==String(lookups?.currentUserId||''))throw Error('تغير المستخدم؛ افتح جلسة صحيحة قبل تجهيز الدفعة.');
   lookups=fresh;
@@ -1310,13 +1338,14 @@ document.querySelector('#batch-editor').onsubmit=async event=>{
       const get=name=>row.querySelector('[name="'+name+'"]');
       const item={};
       for(const name of ['transactionDate','type','clientId','projectId','partyId','finishItemId','agreementId','paymentMethod','description','notes','employeeId','expenseItemId','assetLocation','clientAccount'])item[name]=get(name).disabled?'':get(name).value;
+      if(item.type==='SITE_MATERIAL_SALE')item.saleMeta=JSON.stringify(SiteSaleFields.read(row.querySelector('[data-site-sale-fields]')));
       item.amount=Number(get('amount').value);item.currency='EGP';item.exchangeRate=1;
       item.companyBears=get('companyBears').checked;item.chargeClient=get('chargeClient').checked;
       for(const name of ['quantity','unit','reference','taxInvoiceNumber','taxInvoiceDate'])item[name]=get(name).value;
       if(get('markupRate').value!=='')item.markupRate=Number(get('markupRate').value)/100;
       item.taxable=get('taxable').checked;item.taxRate=Number(get('taxRate').value)/100;
-      item.noEvidenceConfirmation=get('noEvidenceConfirmation').checked;
-      const incoming=['CUSTOMER_RECEIPT','EMPLOYEE_LOAN_REPAYMENT','PARTNER_DEPOSIT','BANK_INTEREST','OTHER_INCOME','PURCHASE_RETURN_CASH'].includes(item.type);
+      item.noEvidenceConfirmation=get('noEvidenceConfirmation').checked;item.confirmDuplicate=get('confirmDuplicate').checked;
+      const incoming=['CUSTOMER_RECEIPT','EMPLOYEE_LOAN_REPAYMENT','PARTNER_DEPOSIT','BANK_INTEREST','OTHER_INCOME','PURCHASE_RETURN_CASH','SITE_MATERIAL_SALE'].includes(item.type);
       if(item.type==='CUSTOMER_DIRECT_PAYMENT')item.paymentMethod='DIRECT_CLIENT';
       else if(!['PROJECT_INVOICE','PURCHASE_RETURN_CREDIT'].includes(item.type))item[incoming?'targetAccountId':'sourceAccountId']=get('accountId').value;
       if(linkedReturnTypes.includes(item.type)){
@@ -1376,7 +1405,8 @@ function showRows(rows){
   const body=table.createTBody();
   for(const row of rows){
     const tr=body.insertRow();
-    const type=lookups?.movementTypes?.find(([id])=>id===row.type)?.[1]||row.type;
+    const sale=row.type==='SITE_MATERIAL_SALE'?JSON.parse(row.saleMeta||'{}'):null;
+    const type=sale?(sale.beneficiary==='CLIENT'?'حصيلة بيع خامات لحساب العميل':'بيع خامات لصالح الشركة'):(lookups?.movementTypes?.find(([id])=>id===row.type)?.[1]||row.type);
     for(const value of [row.transactionDate,type,label('projects','معرف المشروع',row.projectId),
       label('clients','معرف العميل',row.clientId),label('parties','معرف الطرف',row.partyId),
       label('finishItems','معرف البند',row.finishItemId),label('cashAccounts','معرف الحساب النقدي',row.sourceAccountId),
@@ -1490,7 +1520,7 @@ const requestedBatchId=(()=>{
   const value=new URLSearchParams(location.search).get('resume')||'';
   return /^[a-f0-9-]{36}$/.test(value)?value:'';
 })();
-call('directConnection.lookups',{}).then(async data=>{
+call('directConnection.lookups',{entryCapabilities:['SITE_MATERIAL_SALE_V1']}).then(async data=>{
   lookups=data;configureBatchDraftScope_(data);await mountSharedPool_();const restored=await restoreBatchDraft();refreshSharedChoices_();
   try{grantId=requestedBatchId||sessionStorage.getItem(batchAttemptKey)||undefined}catch{grantId=requestedBatchId||undefined}
   if(grantId){
