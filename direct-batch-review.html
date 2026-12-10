@@ -688,7 +688,7 @@ function classifyBatchMovement(text, movementTypes){
   if(incoming&&outgoing)return '';
   if(incoming)return 'CUSTOMER_RECEIPT';
   if(outgoing)return 'PROJECT_EXPENSE';
-  if(design&&has(/(?:^| )دف(?:عه|عات)(?: |$)/u))return '';
+  if(design&&has(/(?:^| )دف(?:عه|عات)(?: |$)/u))return 'CUSTOMER_RECEIPT';
   const exact=findBatchMatch(text,(movementTypes||[]).map(([id,label])=>({id,label})),'id',['label']);
   if(exact)return exact.id;
   return has(/(?:^| )فاتوره(?: |$)/u)?'PROJECT_EXPENSE':'';
@@ -890,6 +890,8 @@ async function addRow(draft={}){
   original.disabled=true;
   const assetLocation=extra('assetLocation','موقع الأصل','text','');
   extra('clientAccount','حساب / مرجع العميل','text','آخر');
+  const receiptPurpose=extraPicker('receiptPurpose','الغرض من الدفعة',[{id:'EXECUTION','الاسم':'دفعة تنفيذ — لرصيد العميل'},{id:'DESIGN','الاسم':'دفعة تصميم — إيراد للشركة بدون نسبة'}],'id');
+  receiptPurpose.value=draft.saved?.receiptPurpose||(/تصميم|ديزاين|ديزين|design/iu.test(draft.text||'')?'DESIGN':'EXECUTION');
   const saleHolder=document.createElement('div');saleHolder.innerHTML=SiteSaleFields.html(true);const saleFields=saleHolder.firstElementChild;detailFields.append(saleFields);SiteSaleFields.refresh(saleFields,false);saleFields.addEventListener('change',()=>SiteSaleFields.refresh(saleFields,type.value==='SITE_MATERIAL_SALE'));
   const charge=extra('chargeClient','يُحمّل على العميل','checkbox',true);
   const company=detailFields.querySelector('[name=companyBears]');
@@ -914,7 +916,8 @@ async function addRow(draft={}){
     party.disabled=!creditReturn&&!['PROJECT_EXPENSE','CUSTOMER_DIRECT_PAYMENT','SUPPLIER_PAYMENT','SITE_MATERIAL_SALE'].includes(type.value);
     party.required=creditReturn||type.value==='SUPPLIER_PAYMENT';if(type.value==='SITE_MATERIAL_SALE')party.closest('label').firstChild.textContent='المشتري «اختياري»';else party.closest('label').firstChild.textContent='المورد';
     agreement.disabled=paired||party.disabled||type.value==='SITE_MATERIAL_SALE';
-    const designReceipt=type.value==='CUSTOMER_RECEIPT'&&/(?:تصميم|ديزاين|ديزين|design)/iu.test(draft.text||draft.saved?.description||'');
+    receiptPurpose.disabled=type.value!=='CUSTOMER_RECEIPT';receiptPurpose.required=!receiptPurpose.disabled;receiptPurpose.closest('label').hidden=receiptPurpose.disabled;
+    const designReceipt=type.value==='CUSTOMER_RECEIPT'&&receiptPurpose.value==='DESIGN';
     const selectedFinish=finish.value;
     const finishItems=lookups.finishItems||[];
     const selectableItems=designReceipt?finishItems.filter(item=>
@@ -939,7 +942,7 @@ async function addRow(draft={}){
     evidence.disabled=false;draftIdentity.disabled=false;sharedIds.disabled=false;independent.disabled=false;
     row.querySelector('[name=notes]').disabled=paired;
     for(const input of row.querySelectorAll('input,select')){
-      if(input.disabled){if(input.type==='checkbox')input.checked=false;else input.value=''}
+      if(input.disabled&&input!==receiptPurpose){if(input.type==='checkbox')input.checked=false;else input.value=''}
     }
     SiteSaleFields.refresh(saleFields,type.value==='SITE_MATERIAL_SALE');if(type.value==='SITE_MATERIAL_SALE')details.open=true;
     original.replaceChildren(new Option('اختيار…',''));
@@ -970,7 +973,7 @@ async function addRow(draft={}){
     project.replaceChildren(...picker((lookups.projects||[]).filter(p=>!client.value||p['معرف العميل']===client.value),'معرف المشروع').options);
     agreements();
   };
-  project.onchange=()=>{const p=lookups.projects.find(p=>p['معرف المشروع']===project.value);if(p)client.value=p['معرف العميل'];agreements()};
+  project.onchange=()=>{const p=lookups.projects.find(p=>p['معرف المشروع']===project.value);if(p)client.value=p['معرف العميل'];if(type.value==='CUSTOMER_RECEIPT'&&String(p?.['نوع المشروع']||'').toUpperCase()==='DESIGN_ONLY'){receiptPurpose.value='DESIGN';type.onchange();details.open=true;}agreements()};
   party.onchange=()=>{
     const selected=finish.value;
     const vendor=(lookups.parties||[]).find(item=>item['معرف الطرف']===party.value);
@@ -997,6 +1000,8 @@ async function addRow(draft={}){
     account.replaceChildren(...picker(rows,'معرف الحساب النقدي').options);
     if(payment.value==='CASH'){const chosen=rows.find(x=>x['معرف الحساب النقدي']===lookups.defaultCashAccountId)||rows.find(x=>x['معرف الحساب النقدي']==='FOOZIX-CASH-MAIN')||(rows.length===1?rows[0]:null);if(chosen)account.value=chosen['معرف الحساب النقدي'];}
   };
+  receiptPurpose.onchange=()=>type.onchange();
+  if(receiptPurpose.value==='DESIGN')details.open=true;
   if(draft.saved){
     const fields=draft.saved;
     const set=(name,value)=>{
@@ -1337,7 +1342,7 @@ document.querySelector('#batch-editor').onsubmit=async event=>{
     for(const row of document.querySelector('#rows tbody').rows){
       const get=name=>row.querySelector('[name="'+name+'"]');
       const item={};
-      for(const name of ['transactionDate','type','clientId','projectId','partyId','finishItemId','agreementId','paymentMethod','description','notes','employeeId','expenseItemId','assetLocation','clientAccount'])item[name]=get(name).disabled?'':get(name).value;
+      for(const name of ['transactionDate','type','clientId','projectId','partyId','finishItemId','agreementId','paymentMethod','description','notes','employeeId','expenseItemId','assetLocation','clientAccount','receiptPurpose'])item[name]=get(name).disabled?'':get(name).value;
       if(item.type==='SITE_MATERIAL_SALE')item.saleMeta=JSON.stringify(SiteSaleFields.read(row.querySelector('[data-site-sale-fields]')));
       item.amount=Number(get('amount').value);item.currency='EGP';item.exchangeRate=1;
       item.companyBears=get('companyBears').checked;item.chargeClient=get('chargeClient').checked;
@@ -1409,7 +1414,7 @@ function showRows(rows){
     const type=sale?(sale.beneficiary==='CLIENT'?'حصيلة بيع خامات لحساب العميل':'بيع خامات لصالح الشركة'):(lookups?.movementTypes?.find(([id])=>id===row.type)?.[1]||row.type);
     for(const value of [row.transactionDate,type,label('projects','معرف المشروع',row.projectId),
       label('clients','معرف العميل',row.clientId),label('parties','معرف الطرف',row.partyId),
-      label('finishItems','معرف البند',row.finishItemId),label('cashAccounts','معرف الحساب النقدي',row.sourceAccountId),
+      row.receiptPurpose==='DESIGN'?'تصميم — بدون نسبة':label('finishItems','معرف البند',row.finishItemId),label('cashAccounts','معرف الحساب النقدي',row.sourceAccountId),
       label('cashAccounts','معرف الحساب النقدي',row.targetAccountId),row.description,row.notes,row.documentId?'مرفق':'—',Number(row.amount).toFixed(2),row.returnDisposition==='KEEP_IN_COMPANY'?'يبقى في خزينة الشركة':row.returnDisposition==='REFUND_CLIENT'?'استرداد ثم رد للعميل':'—']){
       const cell=tr.insertCell();cell.dataset.label=head.cells[cell.cellIndex].textContent;cell.textContent=String(value||'');
     }
