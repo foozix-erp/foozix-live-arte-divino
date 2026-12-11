@@ -93,6 +93,8 @@ main{width:calc(100% - 1.5rem);max-width:76rem;box-sizing:border-box;overflow:hi
 @media print{.evidence-collection,.evidence-dialog,.bank-file-queue{display:none!important}}
 
 .batch-progress{border:1px solid #bcd9ce;border-radius:10px;padding:12px;margin:12px 0;background:#f7fbf9}.batch-progress-summary{font-weight:700;color:#135e43}.batch-progress-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px;padding-top:10px;max-height:min(240px,35vh);overflow-y:auto;overscroll-behavior:contain}.batch-progress-card{padding:9px;border-radius:7px;border:1px solid #d5dedb;background:#f4f6f5;color:#52645d;font-size:13px}.batch-progress-card.confirmed{background:#e5f6e9;border-color:#83c89a;color:#135d30}.batch-progress-card.checking{background:#fff6dc;border-color:#d6b55c;color:#765d12}#rows tbody tr.batch-row-confirmed,#rows tbody tr.batch-row-confirmed td{background:#edf9f0!important;border-color:#82be95!important}#rows tbody tr.batch-row-checking{outline:2px solid #d8b65a}.batch-row-progress{display:block;color:#145d33;margin-bottom:7px;font-size:13px}
+
+#rows .foozix-select{min-width:0}#rows input.foozix-combobox{min-height:40px;width:100%;min-width:0}.foozix-options{box-sizing:border-box}.foozix-options button{overflow-wrap:anywhere;white-space:normal}
 </style>
 <main>
 <h1>مراجعة دفعة الحركات</h1>
@@ -432,7 +434,7 @@ function batchAgreementLabel_(a){const parties=lookups.parties||[],projects=look
 function picker(rows,id,label){
   const select=document.createElement('select');
   select.add(new Option('اختيار…',''));
-  for(const row of rows||[])select.add(new Option(label?label(row):(row['البند الفرعي']?[row['المجموعة الرئيسية'],row['البند الفرعي']].filter(Boolean).join(' — '):row['الاسم الإنجليزي']||row['الاسم العربي']||row['الاسم']||row['الوصف']||row[id]),row[id]));
+  for(const row of rows||[]){const option=new Option(label?label(row):(row['البند الفرعي']?[row['المجموعة الرئيسية'],row['البند الفرعي']].filter(Boolean).join(' — '):row['الاسم الإنجليزي']||row['الاسم العربي']||row['الاسم']||row['الوصف']||row[id]),row[id]);option.dataset.search=[option.textContent,row['الاسم العربي'],row['الاسم الإنجليزي'],row['الاسم'],row['كود المشروع'],row['كود العميل'],row['كود الطرف']].filter(Boolean).join(' ');select.add(option);}
   return select;
 }
 function normalizeBatchSearch(text){
@@ -1122,6 +1124,7 @@ async function addRow(draft={}){
     if(matching.length===1){payment.value='BANK_TRANSFER';payment.onchange();account.value=matching[0]['معرف الحساب النقدي']}
   }
   refreshSharedChoices_();
+  document.dispatchEvent(new Event('foozix:refresh-selects'));
 }
 const batchEditor=document.querySelector('#batch-editor');
 batchEditor.addEventListener('input',()=>{invalidateApproval();saveBatchDraft()});
@@ -1546,5 +1549,71 @@ call('directConnection.lookups',{entryCapabilities:['SITE_MATERIAL_SALE_V1']}).t
   statusBox.textContent=restored?'رجعت مسودتك. راجع المرفقات وسجل الحركات لو كنت ضغطت تسجيل قبل التحديث.':'أضف حركة أو الصق النص لتجهيز المسودة.';
 }).catch(error=>{statusBox.textContent=error.message});
 // DURABLE_EVIDENCE_HOST_V1
+
+// BATCH_SHARED_SEARCH_DROPDOWNS_20261211
+(function(){const state={lang:'ar'};
+function helpEditDistance_(a,b){if(!a)return b.length;if(!b)return a.length;const row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let prev=row[0];row[0]=i;for(let j=1;j<=b.length;j++){const tmp=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=tmp}}return row[b.length]}
+function dropdownNormalize_(value){return String(value||'').toLowerCase().normalize('NFKD').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).trim()}
+function dropdownPhonetic_(value){const map={'ا':'a','ب':'b','ت':'t','ث':'th','ج':'g','ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'k','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'w','ي':'y','ء':''};return dropdownNormalize_(value).replace(/[\u0621-\u064a]/g,c=>map[c]??c).replace(/ph/g,'f').replace(/p/g,'b').replace(/v/g,'f').replace(/q/g,'k').replace(/[aeiouyw\s]/g,'').replace(/(.)\1+/g,'$1');}
+function dropdownMatches_(label,query){const a=dropdownNormalize_(label),q=dropdownNormalize_(query);if(!q)return true;const tokens=a.split(/\s+/);return q.split(/\s+/).every(word=>a.includes(word)||(word.length>3&&tokens.some(token=>Math.abs(token.length-word.length)<=1&&helpEditDistance_(token,word)<=1))||(word.length>=3&&dropdownPhonetic_(word).length>=(q.split(/\s+/).length>1&&q.split(/\s+/).some(part=>dropdownPhonetic_(part).length>=3)?1:2)&&tokens.some(token=>dropdownPhonetic_(token)===dropdownPhonetic_(word))))}
+function installDropdowns_(){
+  if(document.querySelector('#foozixDropdownStyles'))return;
+  const style=document.createElement('style');style.id='foozixDropdownStyles';style.textContent=`.foozix-select{position:relative;display:block;width:100%}.foozix-select>select{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}.foozix-combobox{width:100%;min-height:44px;padding-inline-end:28px}.foozix-select:after{content:'▾';position:absolute;inset-inline-end:10px;top:12px;pointer-events:none;color:#177c6d}.foozix-options{position:fixed;z-index:100000;overflow:auto;max-height:min(280px,45vh);background:#fff;color:#123b35;border:1px solid #9abcb4;border-radius:8px;box-shadow:0 6px 24px #0002;padding:4px;margin:0}.foozix-options button{display:block;text-align:start;width:100%;min-height:40px;border:0;background:#fff;color:#176b5f;padding:8px}.foozix-options button:focus,.foozix-options button:hover{background:#dceee8;outline:2px solid #178b7a}.foozix-options[hidden]{display:none}`;document.head.append(style);
+  style.textContent+=' .account-field[hidden]{display:none!important}';
+  const popup=document.createElement('div');popup.className='foozix-options';popup.id='foozix-options';popup.setAttribute('role','listbox');popup.hidden=true;document.body.append(popup);
+  let active=null,highlight=-1;
+  const close=()=>{popup.hidden=true;if(active){active.input.setAttribute('aria-expanded','false');if(active.pendingQuery===null)active.input.value=active.select.selectedOptions[0]?.textContent||''}active=null};
+  const place=()=>{if(!active)return;const rect=active.input.getBoundingClientRect(),below=window.innerHeight-rect.bottom,height=Math.min(280,window.innerHeight*.45);popup.style.left=Math.max(4,Math.min(rect.left,window.innerWidth-rect.width-4))+'px';popup.style.width=Math.min(rect.width,window.innerWidth-8)+'px';popup.style.top=(below>Math.min(160,height)?rect.bottom:Math.max(4,rect.top-Math.min(height,popup.scrollHeight)))+'px'};
+  const show=(binding,query='')=>{active=binding;const popupHost=binding.input.closest('dialog')||document.body;if(popup.parentNode!==popupHost)popupHost.append(popup);popup.replaceChildren();highlight=-1;const options=[...binding.select.options].filter(option=>!option.disabled&&dropdownMatches_(option.dataset.search||option.textContent,query));options.forEach(option=>{const button=document.createElement('button');button.type='button';button.setAttribute('role','option');button.setAttribute('aria-selected',String(option.selected));button.textContent=option.textContent||'—';button.onpointerdown=event=>event.preventDefault();button.onclick=()=>{if(binding.select.matches(':disabled')){close();return;}binding.pendingQuery=null;binding.input.setCustomValidity('');binding.select.value=option.value;binding.input.value=option.textContent||'';binding.select.dispatchEvent(new Event('change',{bubbles:true}));binding.input.focus();close()};popup.append(button)});if(!options.length){const empty=document.createElement('div');empty.textContent=state.lang==='ar'?'لا توجد نتيجة':'No match';empty.style.padding='10px';popup.append(empty)}popup.hidden=false;binding.input.setAttribute('aria-expanded','true');place()};
+  const bindings=new WeakMap();
+  let pendingFinishItems;
+  const openOptions=async binding=>{
+    show(binding,binding.pendingQuery??'');
+    const select=binding.select,form=select.form;
+    if(select.name!=='finishItemId'||form?.id!=='tx'||form.type?.value!=='PROJECT_EXPENSE'||select.options.length>1)return;
+    const status=document.createElement('div');
+    status.setAttribute('role','status');
+    status.textContent=state.lang==='ar'?'جارٍ تحميل بنود التشطيب…':'Loading finishing items…';
+    popup.replaceChildren(status);
+    try{
+      const profile=state.profile;
+      pendingFinishItems||=api('transaction.finishItems',{}).finally(()=>{pendingFinishItems=null});
+      const response=await pendingFinishItems;
+      if(state.profile!==profile||!select.isConnected||form.finishItemId!==select)return;
+      if(!response?.ok)throw new Error(response?msg(response):'Lookup failed');
+      state.data.finishItems=response.data;
+      refreshProjectFinishOptions_(form);
+      if(active!==binding)return;
+      if(select.options.length>1){show(binding,binding.input.value);return}
+      if(status.isConnected)status.textContent=state.lang==='ar'?'لا توجد بنود تشطيب نشطة.':'No active finishing items.';
+    }catch(error){
+      if(active===binding&&status.isConnected)status.textContent=state.lang==='ar'?'تعذر تحميل بنود التشطيب. اضغط على القائمة للمحاولة تاني.':'Could not load finishing items. Open the list to retry.';
+    }
+  };
+  const clearChoice=(select)=>{
+    if(!select.value)return;
+    select.value='';
+    select.dataset.foozixCleared='true';
+    if(select.name==='clientId'&&select.form?.id==='tx'&&select.form.projectId){
+      select.form.projectId.value='';
+    }
+    select.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  const upgrade=()=>document.querySelectorAll('select:not([multiple])').forEach(select=>{
+    let binding=bindings.get(select);if(binding){if(select.matches(':disabled')){binding.pendingQuery=null;binding.input.setCustomValidity('');if(active?.select===select)close();}if(active?.select!==select&&binding.pendingQuery===null)binding.input.value=select.selectedOptions[0]?.textContent||'';if(binding.input.disabled!==select.matches(':disabled'))binding.input.disabled=select.matches(':disabled');return}
+    const wrapper=document.createElement('span');wrapper.className='foozix-select';select.before(wrapper);wrapper.append(select);select.tabIndex=-1;
+    const input=document.createElement('input');input.type='text';input.className='foozix-combobox';input.autocomplete='off';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');input.setAttribute('aria-controls',popup.id);input.setAttribute('aria-label',select.getAttribute('aria-label')||select.labels?.[0]?.childNodes?.[0]?.textContent?.trim()||select.name||'اختيار');wrapper.append(input);
+    binding={select,input,pendingQuery:null};if(select.form?.id==='agreementForm'&&['partyId','projectId'].includes(select.name))select.required=true;bindings.set(select,binding);input.value=select.selectedOptions[0]?.textContent||'';input.disabled=select.matches(':disabled');
+    input.onfocus=()=>openOptions(binding);input.onclick=()=>{input.select();openOptions(binding)};input.oninput=()=>{const query=input.value,selected=select.selectedOptions[0]?.textContent||'';binding.pendingQuery=query===selected?null:query;if(binding.pendingQuery!==null&&select.value)clearChoice(select);input.value=query;input.setCustomValidity(query.trim()&&binding.pendingQuery!==null?(state.lang==='ar'?'اختر نتيجة من القائمة أو امسح البحث.':'Choose a result or clear the search.'):'');show(binding,query)};input.onkeydown=event=>{if(event.key==='Escape'){close();return}if(['ArrowDown','ArrowUp','Enter'].includes(event.key)){event.preventDefault();if(popup.hidden)show(binding,input.value);const buttons=[...popup.querySelectorAll('button')];if(event.key==='Enter'){if(highlight>=0)buttons[highlight]?.click();else if(buttons.length===1)buttons[0].click();return}highlight=(highlight+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;buttons[highlight]?.focus()}};
+    input.addEventListener('input',()=>{if(!input.value.trim()){binding.pendingQuery=null;input.setCustomValidity('');clearChoice(select);input.value='';show(binding)}});
+    select.addEventListener('change',()=>{if(select.value)delete select.dataset.foozixCleared;if(select.name==='clientId'&&select.value&&select.form?.projectId?.dataset)delete select.form.projectId.dataset.foozixCleared;if(select.value){binding.pendingQuery=null;input.setCustomValidity('');}if(binding.pendingQuery===null)input.value=select.selectedOptions[0]?.textContent||''});select.addEventListener('invalid',event=>{event.preventDefault();input.focus();show(binding)});
+  });
+  popup.onkeydown=event=>{const buttons=[...popup.querySelectorAll('button')];if(event.key==='Escape'){event.preventDefault();const input=active?.input;input?.focus();close()}else if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();highlight=(buttons.indexOf(document.activeElement)+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;buttons[highlight]?.focus()}};
+  document.addEventListener('pointerdown',event=>{if(!popup.contains(event.target)&&!event.target.closest('.foozix-select'))close()});document.addEventListener('focusin',event=>{if(active&&!popup.contains(event.target)&&event.target!==active.input)close()});window.addEventListener('resize',place);document.addEventListener('scroll',place,true);
+  document.addEventListener('foozix:refresh-selects',upgrade);
+  let queued=false;new MutationObserver(records=>{if(records.every(r=>r.type==='attributes'?!['SELECT','OPTION','FIELDSET'].includes(r.target.tagName):popup.contains(r.target)))return;if(!queued){queued=true;queueMicrotask(()=>{queued=false;upgrade()})}}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled']});upgrade();
+}
+
+installDropdowns_();})();
 </script>
 </html>
