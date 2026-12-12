@@ -1310,3 +1310,9 @@ body.v5-shell .workspace-tab[data-drop-side="after"]{box-shadow:inset -4px 0 0 #
 .bank-file-queue li>span{font-size:14px;overflow-wrap:anywhere}
 @media(max-width:600px){.evidence-dialog{padding:14px}.evidence-collection li span{flex-basis:100%}.bank-file-queue li{align-items:stretch;flex-direction:column}}
 @media print{.evidence-collection,.evidence-dialog,.bank-file-queue{display:none!important}}
+
+/* COMPANY_PERFORMANCE_VIEW_20261212 */
+.owner-performance-table tbody th{position:sticky;inset-inline-start:0;top:auto;background:#edf6f3;color:#173d36;z-index:1;min-width:108px;white-space:nowrap}
+.owner-performance-table thead th{z-index:2}.owner-performance-table td{font-size:14px;padding:12px 10px}.owner-performance-table tbody td:nth-child(2),.owner-performance-table tbody td:nth-child(3),.owner-performance-table tbody td:nth-child(4){background:#f5faf8}.owner-performance-table tbody td:nth-child(5){background:#fffaf2}.owner-performance-table tbody td:nth-child(6){background:#f1f6fb;font-weight:700}
+.company-row-review{min-width:180px;line-height:1.7}.company-row-review summary{cursor:pointer;font-weight:600}.company-row-review button{display:block;margin-top:8px;width:100%}.company-performance-evidence{margin-top:16px;padding:16px;border:1px solid #c9e3db;border-radius:12px;background:#f7fbfa}.company-performance-evidence td{white-space:normal;min-width:90px}.owner-performance-year{padding:12px 0;border-bottom:1px solid #dcebe5}.owner-performance-year>summary{cursor:pointer;line-height:1.8;font-weight:600}
+@media print{.company-row-review{display:none}.owner-performance-table tbody th{position:static!important;color:#173d36!important;background:#edf6f3!important;min-width:0!important}.owner-performance-table td{font-size:8pt!important;white-space:normal!important}.owner-performance-year{break-inside:avoid}}
