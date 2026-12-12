@@ -139,7 +139,7 @@ document.addEventListener('click',event=>{const button=event.target.closest('but
 document.addEventListener('submit',event=>{const button=event.submitter||event.target.querySelector('button[type="submit"],button:not([type])');if(button)captureActionButton_(button)},true);
 const pendingReads_=new Map();
 let api=(action,payload={})=>{
-  const readOnly=/^(app\.(bootstrap|freshness)|view\.load|profile|report\.|accounting\.|finance\.(dashboard|statements)|bank\.statement\.feePreview$|notification\.list|agreement\.list)/.test(action);
+  const readOnly=/^(app\.(bootstrap|freshness)|view\.load|profile|report\.|accounting\.(generalLedger|journalRegister|detailedStatements|companyReview|monthlyOwnerPerformance|companyPerformanceEvidence|companyPeriodReview)$|finance\.(dashboard|statements)|bank\.statement\.feePreview$|notification\.list|agreement\.list)/.test(action);
   const operationId=readOnly?'':'WEB-'+crypto.randomUUID(),request={action,payload,sessionToken:sessionToken_(),operationId},key=JSON.stringify(request);
   if(readOnly&&pendingReads_.has(key))return pendingReads_.get(key);
   const busyButton=readOnly?null:beginActionButton_();
@@ -149,7 +149,7 @@ let api=(action,payload={})=>{
     const finish=(fn,value)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);if(slowTimer)clearTimeout(slowTimer);fn(value)};
     slowTimer=setTimeout(()=>{const button=busyButton;if(button){button.dataset.loadingLabel=button.textContent;button.textContent=state.lang==='ar'?'جارٍ الحفظ والتحقق…':'Saving and verifying…'}},9000);
     if(isAppsScriptHost_()){google.script.run.withSuccessHandler(v=>finish(resolve,v)).withFailureHandler(e=>finish(reject,e)).apiCall(request);return}
-    timer=setTimeout(()=>{controller.abort();const error=new Error(state.lang==='ar'?`العملية ما زالت قيد التحقق. رقم المتابعة: ${operationId}`:`The operation is still being verified. Tracking ID: ${operationId}`);error.code='OPERATION_PENDING';error.operationId=operationId;finish(reject,error)},readOnly?45000:180000);
+    timer=setTimeout(()=>{controller.abort();const error=new Error(readOnly?(state.lang==='ar'?'تعذر تحميل البيانات في الوقت المتاح. أعد المحاولة من زر تحديث البيانات.':'The data could not be loaded in time. Retry the data refresh.'):(state.lang==='ar'?`العملية ما زالت قيد التحقق. رقم المتابعة: ${operationId}`:`The operation is still being verified. Tracking ID: ${operationId}`));error.code=readOnly?'READ_TIMEOUT':'OPERATION_PENDING';error.operationId=operationId;finish(reject,error)},readOnly?45000:180000);
     fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(request),credentials:'omit',redirect:'follow',cache:'no-store',signal:controller.signal})
       .then(response=>{if(!response.ok)throw new Error('HTTP '+response.status);return response.json()})
       .then(v=>finish(resolve,v)).catch(e=>finish(reject,e));
@@ -348,14 +348,14 @@ function buildProjectFinancialSummary_(projects){
 
 finance=function(){const f=state.data.financeDashboard;if(!f)return `<h1>${t('finance')}</h1><div class="panel empty">${t('none')}</div>`;const typeName={BANK:['حساب بنكي','Bank account'],CASH:['خزنة / كاش','Cash vault'],CUSTODY:['عهدة نقدية','Cash custody'],WALLET:['محفظة إلكترونية','E-wallet']},accounts=f.balances||[],ready=f.safeWithdrawalReady===true,missing=(f.missingInputs||[]).join('، ');return `<h1>${t('finance')}</h1><div id="financeOutput" class="formal-report">${reportHeader_(state.lang==='ar'?'تقرير السيولة والأرصدة المالية':'Liquidity and financial balances',(state.lang==='ar'?'حتى ':'As of ')+esc(String(f.generatedAt||'').slice(0,10)))}<div class="finance-account-grid">${accounts.map(a=>`<article class="finance-account"><small>${state.lang==='ar'?(typeName[a.type]?.[0]||a.type):(typeName[a.type]?.[1]||a.type)}</small><h3>${esc(a.name)}</h3><strong>${money(a.balance)}</strong><span>${esc(a.currency||'EGP')} · ${state.lang==='ar'?'آخر تحديث':'Updated'} ${esc(String(a.lastUpdate||'—').slice(0,10))}</span></article>`).join('')}</div><div class="grid report-totals"><article class="card">${state.lang==='ar'?'الرصيد الدفتري':'Book balance'}<strong>${money(f.bookBalance)}</strong></article><article class="card">${state.lang==='ar'?'الحد الأقصى الآمن للسحب':'Safe withdrawal amount'}<strong>${ready?money(f.safeWithdrawal):(state.lang==='ar'?'غير متاح':'Unavailable')}</strong></article></div><div class="report-note">${ready?(state.lang==='ar'?'تم احتسابه بعد خصم الالتزامات والاحتياطيات المسجلة.':'Calculated after recorded obligations and reserves.'):(state.lang==='ar'?`لن يعرض النظام رقمًا مضللًا قبل استكمال: ${esc(missing)}`:`The system will not show a misleading amount until these inputs are completed: ${esc(missing)}`)}</div><footer class="report-footer">FOOZIX Live · Arte Divino</footer></div><div class="actions no-print"><button id="printFinance" class="secondary">PDF / ${state.lang==='ar'?'طباعة ملخص السيولة والأرصدة':'Print liquidity and balances summary'}</button></div>`}
 async function loadLeadershipProjectSummary_(){if(!['SUPER_ADMIN','ADMIN','PARTNER','FINANCIAL_MANAGER'].includes(String(state.profile?.role||'')))return;const r=await api('view.load',{view:'projects'});if(!r?.ok||!r.data?.projects)return;state.data.projectFinancialSummary=buildProjectFinancialSummary_(r.data.projects);render()}
-function applyBootstrap_(data){if(!data||!data.profile)throw new Error(state.lang==='ar'?'تعذر تحميل بيانات الحساب':'Unable to load account data');if(data.sessionToken)storeSessionToken_(data.sessionToken);state.profile=data.profile;state.data=Object.assign(state.data,data.data||{});state.lang=state.profile.language||state.lang;state.loadedAt.dashboard=Date.now();render()}
+function applyBootstrap_(data){if(!data||!data.profile)throw new Error(state.lang==='ar'?'تعذر تحميل بيانات الحساب':'Unable to load account data');if(data.sessionToken)storeSessionToken_(data.sessionToken);state.profile=data.profile;state.data=Object.assign(state.data,data.data||{});state.lang=state.profile.language||state.lang;if(data.initialViewDeferred===true){state.initialViewStatus={status:'loading',view:null};if(state.view&&!allowed(state.view))state.view=nav.find(allowed)||'';}else state.loadedAt.dashboard=Date.now();render();if(data.initialViewDeferred===true)loadInitialWorkspaceView_()}
 async function boot(){
   syncMobileMode();splash();
   try{
     if(typeof finishGoogleLogin_==='function')await finishGoogleLogin_();
     await restoreSessionFromUrl_();
     if(!sessionToken_())return loginView();
-    const r=await api('app.bootstrap');
+    const r=await api('app.bootstrap',{initialShell:true});
     if(r&&r.ok)return applyBootstrap_(r.data);
     if(['SESSION_EXPIRED','AUTH_REQUIRED','USER_DISABLED','EMPLOYEE_INACTIVE'].includes(r?.code)){clearSessionToken_();return loginView()}
     throw new Error(r?(state.lang==='ar'?r.messageAr:r.messageEn):'Unable to load');
@@ -1603,7 +1603,7 @@ const financialOpenBase_=openView;
 function financialSavedView_(){try{const saved=localStorage.getItem('foozix.view');return financialReadViews_.has(saved)||['transaction','settings'].includes(saved)?saved:'dashboard'}catch(error){return 'dashboard'}}
 openView=async function(next){try{localStorage.setItem('foozix.view',next)}catch(error){}const cached=Date.now()-Number(state.loadedAt[next]||0)<300000,result=await financialOpenBase_(next);if(cached&&financialReadViews_.has(next))financialQueueRefresh_(0);return result;};
 async function refreshFinancialData_(){
-  if(financialRefreshBusy_||state.loading||!state.profile||!financialReadViews_.has(state.view)||document.visibilityState==='hidden')return;
+  if(financialRefreshBusy_||state.loading||state.initialViewStatus&&!state.loadedAt[state.view]||!state.profile||!financialReadViews_.has(state.view)||document.visibilityState==='hidden')return;
   financialRefreshBusy_=true;
   try{
     const current=await financialReadRevision_();
@@ -1630,6 +1630,7 @@ function pullRefreshReset_(delay=0){
   delay?setTimeout(finish,delay):finish();
 }
 async function pullRefreshCurrentView_(){
+  if(state.initialViewStatus&&!state.loadedAt[state.view]){await loadInitialWorkspaceView_();return Boolean(state.loadedAt[state.view]);}
   if(pullRefreshRunning_||financialRefreshBusy_||state.loading||!state.profile)return false;
   const indicator=pullRefreshIndicator_(),ar=state.lang==='ar';
   if(financialUnsaved_()){indicator.textContent=ar?'احفظ أو أغلق التعديل أولًا':'Save or close the edit first';indicator.classList.add('visible');pullRefreshReset_(1800);return false;}
@@ -1683,7 +1684,7 @@ window.addEventListener('focus',()=>refreshFinancialData_());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='hidden')refreshFinancialData_();});
 setInterval(()=>refreshFinancialData_(),10000);
 const financialBootstrapBase_=applyBootstrap_;
-applyBootstrap_=function(data){state.view=financialSavedView_();financialBootstrapBase_(data);if(Array.isArray(data?.data?.projects)&&typeof buildProjectFinancialSummary_==='function'){state.data.projectFinancialSummary=buildProjectFinancialSummary_(data.data.projects);render()}if(state.view==='dashboard'){financialReadRevision_().then(current=>{financialRevision_=null;financialReadAt_=current.readAt;financialMarkStale_();financialQueueRefresh_(0)}).catch(()=>{financialRefreshFailed_=true;financialMarkStale_()});return}financialMarkStale_();refreshFinancialData_();};
+applyBootstrap_=function(data){state.view=financialSavedView_();financialBootstrapBase_(data);if(data?.initialViewDeferred===true){financialRevision_=data.freshness?.revision||null;financialReadAt_=data.freshness?.readAt||null;financialStale_=false;financialRefreshFailed_=false;financialVersionMismatch_=Boolean(data.freshness&&data.freshness.version!==CLIENT_BUILD_);return;}if(Array.isArray(data?.data?.projects)&&typeof buildProjectFinancialSummary_==='function'){state.data.projectFinancialSummary=buildProjectFinancialSummary_(data.data.projects);render()}if(state.view==='dashboard'){financialReadRevision_().then(current=>{financialRevision_=null;financialReadAt_=current.readAt;financialMarkStale_();financialQueueRefresh_(0)}).catch(()=>{financialRefreshFailed_=true;financialMarkStale_()});return}financialMarkStale_();refreshFinancialData_();};
 const financialPrintBase_=printPrepared_;
 printPrepared_=async function(){
   try{const current=await financialReadRevision_();if(financialRevision_===null||current.revision!==financialRevision_||financialVersionMismatch_||financialStale_){financialMarkStale_();throw new Error(state.lang==='ar'?'تغيرت البيانات أو الإصدار. حدّث البيانات وأعد إعداد التقرير قبل الطباعة.':'Data or version changed. Refresh and rebuild the report before printing.');}financialPrintBase_();}catch(error){fail(error);}
@@ -2771,3 +2772,33 @@ accountingReportOutput_=function(report){const html=companyDisclosureAccountingB
 const companyDisclosurePdfBase_=namedPdfTarget_;
 namedPdfTarget_=async function(id){const target=await companyDisclosurePdfBase_(id),report=id==='printFinancialStatements'?state.data.financialStatements:null,note=companyStatementNoticeHtml_(report);if(target&&note)target.insertAdjacentHTML('afterbegin',note);return target;};
 // END_COMPANY_STATEMENT_DISCLOSURE_20261212
+
+// No financial placeholders: the selected workspace loads from its ordinary
+// permission-checked view endpoint after the authenticated shell is visible.
+async function loadInitialWorkspaceView_(){
+ const viewName=state.view,tabId=state.activeWorkspaceTab;
+ if(!viewName){state.initialViewStatus=null;render();return;}
+ const ticket={view:viewName,tabId:tabId,status:'loading',error:''};state.initialViewStatus=ticket;render();
+ try{
+  const response=await api('view.load',{view:viewName});
+  if(!response?.ok)throw Error(response?(state.lang==='ar'?response.messageAr:response.messageEn):(state.lang==='ar'?'لم تصل بيانات الصفحة.':'No page data received.'));
+  if(state.initialViewStatus!==ticket||state.view!==viewName||state.activeWorkspaceTab!==tabId)return;
+  // A newer ordinary navigation/refresh may already have loaded this view.
+  if(!state.loadedAt[viewName]){state.data=Object.assign(state.data,response.data||{});state.loadedAt[viewName]=Date.now();}
+  state.initialViewStatus=null;render();
+ }catch(error){
+  if(state.initialViewStatus!==ticket||state.view!==viewName||state.activeWorkspaceTab!==tabId)return;
+  ticket.status='failed';ticket.error=error.message||String(error);render();
+ }
+}
+const deferredInitialViewBase_=view;
+view=function(){
+ const pending=state.initialViewStatus;
+ if(pending&&!state.loadedAt[state.view]){
+  const failed=pending.status==='failed'&&pending.view===state.view;
+  if(failed)return '<section class="panel" role="alert" data-initial-view-state="failed"><p>'+esc(pending.error)+'</p><button type="button" data-initial-view-retry>'+(state.lang==='ar'?'إعادة تحميل بيانات الصفحة':'Retry page data')+'</button></section>';
+  return '<section class="panel" role="status" data-initial-view-state="loading">'+foozixLoader_(true)+'<p>'+esc(state.lang==='ar'?'جارٍ تحميل بيانات الصفحة؛ ستظهر الأرقام بعد اكتمال القراءة.':'Loading page data. Figures appear after the source read completes.')+'</p></section>';
+ }
+ return deferredInitialViewBase_();
+};
+document.addEventListener('click',event=>{if(event.target.closest('[data-initial-view-retry]'))loadInitialWorkspaceView_();});
