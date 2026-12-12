@@ -2802,3 +2802,34 @@ view=function(){
  return deferredInitialViewBase_();
 };
 document.addEventListener('click',event=>{if(event.target.closest('[data-initial-view-retry]'))loadInitialWorkspaceView_();});
+
+// Uses the ordinary authenticated transaction transport. No browser-side ledger.
+const assetClassificationViewBase_=assets;
+assets=function(){
+ const base=assetClassificationViewBase_(),ar=state.lang==='ar';if(!canAction('finance','create')||!canAction('assets','edit'))return base;
+ const rows=(state.data.assets||[]).filter(a=>['ACTIVE','EXPENSED'].includes(a['الحالة'])&&String(a['تاريخ الشراء']||'').slice(0,4)>='2026');
+ if(!rows.length)return base;
+ return base+'<section class="panel no-print"><h2>'+esc(ar?'مراجعة تصنيف المشتريات':'Review purchase classification')+'</h2><p>'+esc(ar?'إذا سُجلت مشتريات بسيطة كأصل بالخطأ، يمكنك مراجعة نقلها إلى مصروف الشركة. لا يُعاد دفع المبلغ من البنك أو الخزينة.':'Review a simple purchase recorded as an asset in error. Reclassification does not pay from the bank or cash again.')+'</p><div class="report-table"><table><thead><tr><th>'+esc(ar?'المشتريات':'Purchase')+'</th><th>'+esc(ar?'التكلفة':'Cost')+'</th><th>'+esc(ar?'الإجراء':'Action')+'</th></tr></thead><tbody>'+rows.map(a=>'<tr><td>'+esc(a['الوصف']||a['كود الأصل']||'—')+'</td><td>'+money(a['التكلفة'])+'</td><td>'+(a['الحالة']==='EXPENSED'?esc(ar?'نُقلت إلى مصروف الشركة':'Reclassified to company expense'):'<button type="button" class="secondary" data-asset-expense-review="'+esc(a['معرف الأصل'])+'">'+esc(ar?'مراجعة اعتباره مصروفًا':'Review as expense')+'</button>')+'</td></tr>').join('')+'</tbody></table></div></section>';
+};
+async function openAssetExpenseReview_(assetId){
+ if(!canAction('finance','create')||!canAction('assets','edit'))return;
+ const ar=state.lang==='ar',asset=(state.data.assets||[]).find(a=>a['معرف الأصل']===assetId);if(!asset)return;
+ const dialog=document.createElement('dialog');dialog.className='panel';dialog.style.cssText='width:min(640px,94vw);max-height:90vh;overflow:auto;box-sizing:border-box';
+ dialog.setAttribute('aria-label',ar?'مراجعة تصنيف الأصل':'Review asset classification');
+ dialog.innerHTML='<h2>'+esc(ar?'اعتبار المشتريات مصروفًا للشركة':'Reclassify purchase as company expense')+'</h2><p>'+esc(asset['الوصف']||'')+'</p><form data-asset-expense-form><label class="field">'+esc(ar?'سبب التصحيح':'Correction reason')+'<textarea name="classificationReason" required maxlength="1000"></textarea></label><button type="submit" class="secondary">'+esc(ar?'عرض أثر التصحيح':'Preview correction')+'</button></form><div data-asset-expense-result aria-live="polite"></div><div class="actions"><button type="button" class="secondary" data-asset-expense-close>'+esc(ar?'إغلاق':'Close')+'</button></div>';
+ document.body.append(dialog);dialog.showModal();const close=()=>{dialog.close();dialog.remove();};dialog.querySelector('[data-asset-expense-close]').onclick=close;dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ const form=dialog.querySelector('form'),result=dialog.querySelector('[data-asset-expense-result]'),previewButton=form.querySelector('button');let plan,payload,busy=false,confirmed=false;
+ form.onsubmit=async event=>{event.preventDefault();if(busy||plan)return;busy=true;previewButton.disabled=true;previewButton.textContent=ar?'جارٍ فحص الأصل…':'Checking asset…';
+  try{payload={assetId,reason:form.elements.classificationReason.value.trim()};const response=await api('asset.classification.preview',payload);if(!response?.ok)throw Error(response?(ar?response.messageAr:response.messageEn):'No response');
+   if(response.data.duplicate){result.innerHTML='<p role="status">'+esc(ar?'التصحيح مسجل بالفعل؛ لا توجد دفعة جديدة. حدّث بيانات الأصول لإظهاره.':'This correction is already recorded. Refresh the assets to show it.')+'</p>';confirmed=true;return;}
+   plan=response.data.plan;payload.confirmedDay=plan.approval.confirmedDay;payload.approvalReference=plan.approval.reference;form.elements.classificationReason.readOnly=true;
+   result.innerHTML='<p>'+esc(ar?'سيزيد مصروف الشركة وتنخفض قيمة الأصول بمقدار ':'Company expense increases and assets decrease by ')+money(plan.amountMinor/100)+'</p><p>'+esc(ar?'يخص تاريخ ':'Effective date: ')+esc(plan.day)+'</p><p>'+esc(ar?'التأثير على البنك والخزينة: صفر. الدفع الأصلي يظل محفوظًا.':'Bank and cash impact: zero. The original payment is preserved.')+'</p><label class="check"><input type="checkbox" data-asset-expense-confirm> '+esc(ar?'أؤكد أنه مصروف للشركة وأوافق على التصحيح الموضح.':'I confirm this is a company expense and approve the correction shown.')+'</label><button type="button" class="primary" data-asset-expense-apply disabled>'+esc(ar?'حفظ التصحيح':'Save correction')+'</button>';
+   const check=result.querySelector('[data-asset-expense-confirm]'),save=result.querySelector('[data-asset-expense-apply]');check.onchange=()=>{save.disabled=!check.checked||busy||confirmed;};save.onclick=async()=>{if(busy||confirmed||!check.checked)return;busy=true;save.disabled=true;check.disabled=true;save.textContent=ar?'جارٍ الحفظ والتحقق…':'Saving and verifying…';
+    try{const response=await api('asset.classification.apply',{...payload,expectedFingerprint:plan.sourceFingerprint,confirmExpense:true});if(!response?.ok)throw Error(response?(ar?response.messageAr:response.messageEn):'No response');confirmed=true;previewButton.hidden=true;result.innerHTML='<p role="status">'+esc(ar?'تم تسجيل التصحيح. لم تُسجل دفعة بنكية أو نقدية جديدة.':'Correction recorded. No new bank or cash payment was posted.')+'</p><button type="button" class="secondary" data-asset-expense-refresh>'+esc(ar?'تحديث سجل الأصول':'Refresh asset register')+'</button>';result.querySelector('[data-asset-expense-refresh]').onclick=async()=>{close();state.loadedAt.assets=0;try{await openView('assets');}catch(error){fail(error);}};
+    }catch(error){let message=result.querySelector('[data-asset-expense-error]');if(!message){message=document.createElement('p');message.dataset.assetExpenseError='';message.setAttribute('role','alert');result.append(message);}message.textContent=error.message;save.textContent=ar?'تحقق من النتيجة أو أعد المحاولة':'Check result or retry';save.disabled=false;check.disabled=false;
+    }finally{busy=false;}
+   };
+  }catch(error){result.textContent=error.message;}finally{busy=false;previewButton.disabled=Boolean(plan)||confirmed;previewButton.textContent=ar?'عرض أثر التصحيح':'Preview correction';}
+ };
+}
+document.addEventListener('click',event=>{const button=event.target.closest('[data-asset-expense-review]');if(button)openAssetExpenseReview_(button.dataset.assetExpenseReview).catch(fail);});
