@@ -687,6 +687,8 @@ function classifyBatchMovement(text, movementTypes){
   const design=has(/(?:^| )(?:التصميم|تصميم|تصميمات|التصميمات|ديزاين|ديزين|design)(?: |$)/u);
   const incoming=has(/(?:^| )(?:استلمنا|استلمت|استلام مبلغ|تحصيل|تم التحصيل|وصلنا|قبضنا)(?: |$)/u);
   const outgoing=has(/(?:^| )(?:مصروف مشروع|دفع مورد|دفع مقاول|و?دفعنا|دفعنا للمصمم|اتدفع للمصمم|مشتريات|مون نقاشه|نقل مون|دف(?:عه|عات) زجاج|محابس دفن|ايجار شقه|اجور عمال|مصنعي(?:ه|ات) (?:سباك|كهربائي))(?: |$)/u);
+  const externalDesign=design&&has(/(?:خارجي|خارجى|لمصمم|للمصمم|external|outsourc)/u);
+  if(externalDesign)return incoming?'':'PROJECT_EXPENSE';
   if(incoming&&outgoing)return '';
   if(incoming)return 'CUSTOMER_RECEIPT';
   if(outgoing)return 'PROJECT_EXPENSE';
