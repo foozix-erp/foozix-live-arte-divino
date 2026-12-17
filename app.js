@@ -1591,11 +1591,23 @@ const financialLoadBase_=load;
 load=async function(){
   if(!financialReadViews_.has(state.view))return financialLoadBase_();
   const viewAtStart=state.view;
+  if(viewAtStart==='dashboard'){
+    const revisionAtStart=financialRevision_;
+    const dashboardRead=financialLoadBase_();
+    const freshnessRead=financialReadRevision_().catch(()=>null);
+    await dashboardRead;
+    if(state.view!==viewAtStart)return;
+    if(Array.isArray(state.data.projects))state.data.projectFinancialSummary=buildProjectFinancialSummary_(state.data.projects);
+    freshnessRead.then(current=>{
+      if(state.view!==viewAtStart||financialRevision_!==revisionAtStart)return;
+      if(!current){financialRefreshFailed_=true;financialMarkStale_();return;}
+      financialReadAt_=current.readAt;
+      if(financialVersionMismatch_||current.revision!==revisionAtStart)financialMarkStale_();
+    });
+    return;
+  }
   const before=await financialReadRevision_();
   await financialLoadBase_();
-  if(viewAtStart==='dashboard'&&Array.isArray(state.data.projects)){
-    state.data.projectFinancialSummary=buildProjectFinancialSummary_(state.data.projects);
-  }
   const after=await financialReadRevision_();
   if(state.view!==viewAtStart)return;
   financialRevision_=after.revision;financialReadAt_=after.readAt;financialStale_=financialVersionMismatch_||before.revision!==after.revision;
