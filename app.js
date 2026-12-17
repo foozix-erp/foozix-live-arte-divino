@@ -2797,7 +2797,13 @@ async function loadInitialWorkspaceView_(){
   if(!response?.ok)throw Error(response?(state.lang==='ar'?response.messageAr:response.messageEn):(state.lang==='ar'?'لم تصل بيانات الصفحة.':'No page data received.'));
   if(state.initialViewStatus!==ticket||state.view!==viewName||state.activeWorkspaceTab!==tabId)return;
   // A newer ordinary navigation/refresh may already have loaded this view.
-  if(!state.loadedAt[viewName]){state.data=Object.assign(state.data,response.data||{});state.loadedAt[viewName]=Date.now();}
+  if(!state.loadedAt[viewName]){
+    state.data=Object.assign(state.data,response.data||{});
+    if(viewName==='dashboard'&&Array.isArray(response.data?.projects)){
+      state.data.projectFinancialSummary=buildProjectFinancialSummary_(response.data.projects);
+    }
+    state.loadedAt[viewName]=Date.now();
+  }
   state.initialViewStatus=null;render();
  }catch(error){
   if(state.initialViewStatus!==ticket||state.view!==viewName||state.activeWorkspaceTab!==tabId)return;
