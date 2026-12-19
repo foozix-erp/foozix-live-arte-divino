@@ -431,10 +431,16 @@ function invalidateApproval(){
   transactions=undefined;grantId=undefined;previewFingerprint=undefined;approve.disabled=true;execute.disabled=true;execute.textContent=executeLabel;preview.replaceChildren();
 }
 function batchAgreementLabel_(a){const parties=lookups.parties||[],projects=lookups.projects||[],items=lookups.finishItems||[],agreements=lookups.agreements||[],ar=true;const party=parties.find(x=>String(x['معرف الطرف'])===String(a['معرف الطرف'])),project=projects.find(x=>String(x['معرف المشروع'])===String(a['معرف المشروع'])),item=items.find(x=>String(x['معرف البند'])===String(a['معرف بند التشطيب']));const name=r=>String(r?.['الاسم العربي']||r?.['الاسم الإنجليزي']||r?.['الاسم']||'');const raw=a['القيمة المعدلة'],value=raw!==''&&raw!=null?raw:a['القيمة الأصلية'],index=agreements.findIndex(x=>String(x['معرف الاتفاق'])===String(a['معرف الاتفاق']));return [name(party)||(ar?'مورد / مقاول غير متاح':'Unavailable supplier'),name(project)||(ar?'مشروع غير متاح':'Unavailable project'),name(item),a['الوصف'],value!==''&&value!=null&&Number.isFinite(Number(value))?Number(value).toLocaleString('en-US',{maximumFractionDigits:2})+' '+(a['العملة']||'EGP'):'',ar?'اتفاق '+(index+1):'Agreement '+(index+1)].filter(Boolean).join(' — ');}
+function batchReferenceName_(row,englishFirst=false){
+  if(!row)return 'الاسم غير متاح';
+  const localizedName=englishFirst?(row['الاسم الإنجليزي']||row['الاسم العربي']):(row['الاسم العربي']||row['الاسم الإنجليزي']);
+  const text=row['البند الفرعي']?[row['المجموعة الرئيسية'],row['البند الفرعي']].filter(Boolean).join(' — '):localizedName||row['الاسم']||row['اسم الحساب']||row['الوصف'];
+  return String(text||'').trim()||'الاسم غير متاح';
+}
 function picker(rows,id,label){
   const select=document.createElement('select');
   select.add(new Option('اختيار…',''));
-  for(const row of rows||[]){const option=new Option(label?label(row):(row['البند الفرعي']?[row['المجموعة الرئيسية'],row['البند الفرعي']].filter(Boolean).join(' — '):row['الاسم الإنجليزي']||row['الاسم العربي']||row['الاسم']||row['الوصف']||row[id]),row[id]);option.dataset.search=[option.textContent,row['الاسم العربي'],row['الاسم الإنجليزي'],row['الاسم'],row['كود المشروع'],row['كود العميل'],row['كود الطرف']].filter(Boolean).join(' ');select.add(option);}
+  for(const row of rows||[]){const option=new Option(label?.(row)||batchReferenceName_(row,true),row[id]);option.dataset.search=[option.textContent,row['الاسم العربي'],row['الاسم الإنجليزي'],row['الاسم'],row['كود المشروع'],row['كود العميل'],row['كود الطرف']].filter(Boolean).join(' ');select.add(option);}
   return select;
 }
 function normalizeBatchSearch(text){
@@ -1398,6 +1404,7 @@ async function call(action,payload){
   if(!response.ok||!result.ok){
     const error=new Error(result.messageAr||'تعذر تنفيذ الطلب.');
     error.code=result.code;error.requestId=result.requestId;error.batchRow=result.batchRow;
+    if(action==='directConnection.approval.confirmArchived'&&error.code==='UNKNOWN_ACTION')error.code='DIRECT_BATCH_ARCHIVE_SERVER_UPDATING';
     if(result.batchRow){const row=document.querySelector('#rows tbody')?.rows[result.batchRow-1];if(row){row.style.outline='2px solid #dc3545';const name=['sourceAccountId','targetAccountId'].includes(result.batchField)?'accountId':result.batchField;const field=[...row.querySelectorAll('[name]')].find(input=>input.name===name);if(field){const panel=field.closest('details');if(panel)panel.open=true;field.setAttribute('aria-invalid','true');field.addEventListener('change',()=>{field.removeAttribute('aria-invalid');row.style.outline='';},{once:true});field.focus();}row.scrollIntoView({block:'center',behavior:'smooth'});}}
     throw error;
   }
@@ -1405,11 +1412,12 @@ async function call(action,payload){
 }
 function showRows(rows){
   const table=document.createElement('table'),head=table.createTHead().insertRow();
-  const label=(list,key,id)=>{
+  const label=(list,key,id,format=batchReferenceName_)=>{
+    if(!id)return '—';
     const item=lookups?.[list]?.find(x=>String(x[key])===String(id));
-    return item?.['الاسم العربي']||item?.['الاسم الإنجليزي']||item?.['الاسم']||item?.['الوصف']||id||'—';
+    return item?format(item):'الاسم غير متاح';
   };
-  for(const title of ['التاريخ','نوع الحركة','المشروع','العميل','المورد','البند','حساب الدفع','حساب الاستلام','البيان','الملاحظات','المرفق','المبلغ','مصير المرتجع']){
+  for(const title of ['التاريخ','نوع الحركة','المشروع','العميل','المورد / الموظف','البند','الاتفاق','حساب الدفع','حساب الاستلام','البيان','الملاحظات','المرفق','المبلغ','مصير المرتجع']){
     const th=document.createElement('th');th.textContent=title;head.append(th);
   }
   const body=table.createTBody();
@@ -1417,9 +1425,10 @@ function showRows(rows){
     const tr=body.insertRow();
     const sale=row.type==='SITE_MATERIAL_SALE'?JSON.parse(row.saleMeta||'{}'):null;
     const type=sale?(sale.beneficiary==='CLIENT'?'حصيلة بيع خامات لحساب العميل':'بيع خامات لصالح الشركة'):(lookups?.movementTypes?.find(([id])=>id===row.type)?.[1]||row.type);
+    const party=row.employeeId?label('employees','معرف الموظف',row.employeeId):label('parties','معرف الطرف',row.partyId);
+    const category=row.receiptPurpose==='DESIGN'?'تصميم — بدون نسبة':row.expenseItemId?label('expenseItems','معرف بند المصروف',row.expenseItemId):label('finishItems','معرف البند',row.finishItemId);
     for(const value of [row.transactionDate,type,label('projects','معرف المشروع',row.projectId),
-      label('clients','معرف العميل',row.clientId),label('parties','معرف الطرف',row.partyId),
-      row.receiptPurpose==='DESIGN'?'تصميم — بدون نسبة':label('finishItems','معرف البند',row.finishItemId),label('cashAccounts','معرف الحساب النقدي',row.sourceAccountId),
+      label('clients','معرف العميل',row.clientId),party,category,label('agreements','معرف الاتفاق',row.agreementId,batchAgreementLabel_),label('cashAccounts','معرف الحساب النقدي',row.sourceAccountId),
       label('cashAccounts','معرف الحساب النقدي',row.targetAccountId),row.description,row.notes,row.documentId?'مرفق':'—',Number(row.amount).toFixed(2),row.returnDisposition==='KEEP_IN_COMPANY'?'يبقى في خزينة الشركة':row.returnDisposition==='REFUND_CLIENT'?'استرداد ثم رد للعميل':'—']){
       const cell=tr.insertCell();cell.dataset.label=head.cells[cell.cellIndex].textContent;cell.textContent=String(value||'');
     }
@@ -1443,6 +1452,25 @@ file.onchange=async()=>{
 };
 function batchFailure(error){
   const messages={
+    DIRECT_BATCH_ARCHIVE_SERVER_UPDATING:'الخادم يحدّث خدمة حفظ الدفعات. مسودتك محفوظة؛ أعد اعتماد نفس الدفعة بعد التحديث.',
+    DIRECT_BATCH_ARCHIVE_CONFLICT:'المحاولة دي مرتبطة بنص أو بيانات مختلفة. راجع المعاينة قبل اعتماد نسخة معدلة؛ لن نخلط الدفعتين.',
+    DIRECT_BATCH_ARCHIVE_TOO_LARGE:'النص أو مرفق بيانات الدفعة أكبر من الحد المسموح. قلّل النص الزائد مع الاحتفاظ بتفاصيل الحركات ثم راجع المعاينة.',
+    DIRECT_BATCH_ARCHIVE_STAGING_UNCONFIRMED:'لم يكتمل تأكيد حفظ بيانات الاعتماد. أعد اعتماد نفس الدفعة؛ لم يبدأ تسجيلها.',
+    DIRECT_BATCH_ARCHIVE_PRIVATE_REQUIRED:'مجلد إثباتات الدفعات يحتاج ضبط صلاحياته ليكون خاصًا. لم يبدأ تسجيل الدفعة؛ راجع المسؤول.',
+    DIRECT_BATCH_ARCHIVE_REVIEW_REQUIRED:'الدفعة دي لها أصل محفوظ. هنعرض حالتها الحالية بدل إنشاء دفعة جديدة.',
+    DIRECT_BATCH_APPROVAL_ATTEMPT_REQUIRED:'تعذر تحديد نفس محاولة الاعتماد. احتفظ بالنص وأعد فتح مراجعة الدفعة قبل التسجيل.',
+    DIRECT_BATCH_RESTORED_REVIEW_CHANGED:'البيانات اتغيرت بعد المعاينة. افحص نفس الدفعة وراجع المتبقي من جديد.',
+    DIRECT_BATCH_RESTORED_INPUT_REQUIRED:'النص الأصلي لبعض الصفوف غير محفوظ. لن نعيد إنشاء حركة بدون بياناتها ومراجعتها.',
+    DIRECT_BATCH_RESTORED_DATA_REVIEW_REQUIRED:'تم استرجاع البيانات؛ راجع الصفوف غير الموجودة قبل اعتمادها من جديد. المسجل حاليًا لن يتكرر.',
+    RESTORED_BATCH_TRANSACTION_MISSING:'الحركة غير موجودة في البيانات المسترجعة، وتحتاج مراجعة قبل تسجيلها.',
+    FORBIDDEN:'صلاحيتك الحالية لا تسمح بهذه الحركة. راجع المسؤول؛ الحركات المثبتة لا تُسجل مرة ثانية.',
+    RESTORED_BATCH_TRANSACTION_REVIEW_REQUIRED:'مالك الحركة أو حالتها يحتاج مراجعة في السجل الحالي.',
+    RESTORED_BATCH_DATE_REVIEW_REQUIRED:'تاريخ الحركة في السجل يحتاج مراجعة.',
+    RESTORED_BATCH_JOURNAL_REVIEW_REQUIRED:'قيد الحركة غير متطابق مع مصدرها؛ لا تعِد تسجيلها.',
+    RESTORED_BATCH_LEDGER_REVIEW_REQUIRED:'سطور القيد لا تطابق المجاميع المثبتة؛ تحتاج مراجعة، وليس إعادة دفع.',
+    RESTORED_BATCH_COMPONENTS_REVIEW_REQUIRED:'أجزاء الحركة أو المرتجع تحتاج مطابقة قبل تأكيدها.',
+    RESTORED_BATCH_RECEIPT_BINDING_REQUIRED:'إيصال الصف لا يطابق الحركة الحالية؛ يحتاج مراجعة.',
+    RESTORED_BATCH_UNEXPECTED_SOURCE_ROWS:'عدد حركات المصدر لا يطابق الدفعة المعتمدة؛ يحتاج مراجعة.',
     DIRECT_BATCH_CONFIRMATION_REQUIRED:'المعاينة اتغيرت. راجع الدفعة الحالية واعتمدها من جديد قبل التسجيل.',
     DIRECT_BATCH_IN_PROGRESS:'نفس الدفعة لسه بتتسجل. استنى قبل إعادة المحاولة.',
     DIRECT_APPROVAL_EXPIRED:'انتهت مهلة التنفيذ؛ اضغط متابعة نفس الدفعة لتجديدها بأمان. المسجّل لن يُرسل مرة ثانية.',
@@ -1450,20 +1478,40 @@ function batchFailure(error){
     ROW_EXECUTION_REVIEW_REQUIRED:'هذا الصف يحتاج التحقق من نتيجة التسجيل؛ لم تُعَد إرساله تلقائيًا.',
     DIRECT_BATCH_SAVE_UNCONFIRMED:'الخادم ما أكدش تسجيل كل الحركات. راجع سجل الحركات قبل إعادة الإرسال.'
   };
-  const message=messages[error.code]||(error.name==='NotAllowedError'?'تم إلغاء اعتماد مفتاح المرور أو انتهت مهلته.':error.message);
+  const message=messages[error.code]||(String(error.code||'').startsWith('DIRECT_BATCH_ARCHIVE_')?'تعذر التحقق من أصل الدفعة المحفوظ. لم يُسمح بإعادة تسجيلها؛ احتفظ بالنص وراجع المسؤول.':error.name==='NotAllowedError'?'تم إلغاء اعتماد مفتاح المرور أو انتهت مهلته.':error.message);
   return message+(error.requestId?' رقم الطلب '+error.requestId+'.':'');
 }
 approve.onclick=async()=>{
   if(!transactions||!previewFingerprint)return;
   approve.disabled=true;file.disabled=true;controls.disabled=true;
   statusBox.textContent='جارٍ تثبيت الدفعة التي راجعتها…';
+  let attempt;
   try{
-    const result=await call('directConnection.approval.confirm',{transactions,fingerprint:previewFingerprint,confirmed:true});
-    if(!result.verified)throw Error('تعذر تأكيد الاعتماد.');
-    grantId=result.id;try{saveBatchDraft();sessionStorage.setItem(batchAttemptKey+'.binding',JSON.stringify({id:grantId,draft:sessionStorage.getItem(batchDraftKey)}));}catch{}execute.disabled=false;statusBox.textContent='تم اعتماد الدفعة. راجعها ثم اضغط تسجيل.';
-  }catch(error){statusBox.textContent=batchFailure(error);approve.disabled=false;file.disabled=false;controls.disabled=false}
+    const sourceText=document.querySelector('#source-text').value;
+    const sourceHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sourceText))),byte=>byte.toString(16).padStart(2,'0')).join('');
+    try{attempt=JSON.parse(sessionStorage.getItem(batchAttemptKey+'.approval')||'null');}catch{}
+    if(!attempt||attempt.fingerprint!==previewFingerprint||attempt.sourceHash!==sourceHash)attempt={id:crypto.randomUUID(),fingerprint:previewFingerprint,sourceHash};
+    try{sessionStorage.setItem(batchAttemptKey+'.approval',JSON.stringify(attempt));}catch{throw Error('تعذر حفظ رقم المحاولة في المتصفح. اسمح بحفظ بيانات الجلسة قبل الاعتماد لتجنب تكرار الدفعة.');}
+    const result=await call('directConnection.approval.confirmArchived',{transactions,fingerprint:previewFingerprint,confirmed:true,archiveVersion:1,attemptId:attempt.id,sourceText});
+    if(!result.verified||result.inputRetention?.archiveVerified!==true)throw Error('لم يتأكد حفظ أصل الدفعة؛ لم يبدأ التسجيل. أعد محاولة اعتماد نفس الدفعة.');
+    grantId=result.id;try{saveBatchDraft();sessionStorage.setItem(batchAttemptKey+'.binding',JSON.stringify({id:grantId,draft:sessionStorage.getItem(batchDraftKey),transactions}));}catch{}execute.disabled=false;statusBox.textContent='تم اعتماد الدفعة. راجعها ثم اضغط تسجيل.';
+  }catch(error){
+    if(error.code==='DIRECT_BATCH_ARCHIVE_REVIEW_REQUIRED'&&attempt?.id){
+      try{const current=await waitForSameBatch_(attempt.id);grantId=attempt.id;saveBatchDraft();sessionStorage.setItem(batchAttemptKey,grantId);sessionStorage.setItem(batchAttemptKey+'.binding',JSON.stringify({id:grantId,draft:sessionStorage.getItem(batchDraftKey),transactions}));showBatchProgress_(current);if(current.complete){execute.disabled=false;execute.textContent='فحص إيصال الدفعة المسجلة';statusBox.textContent='الدفعة موجودة بالفعل. اضغط فحص الإيصال لمطابقة التسجيل الحالي؛ لن تتكرر الحركات.';}else if(current.restoreReview)restoredBatchReviewPanel_(current);return;}catch(recoveryError){error=recoveryError;}
+    }
+    statusBox.textContent=batchFailure(error);approve.disabled=false;file.disabled=false;controls.disabled=false;
+  }
 };
 function finishBatch(results){
+  const completedId=grantId;
+  // Wake other views only after the server has verified all receipt rows.
+  try{
+    const key='foozix.batch.receipt-announced.'+completedId;
+    if(completedId&&sessionStorage.getItem(key)!=='1'){
+      localStorage.setItem('foozix.dataChanged','batch:'+Date.now());
+      sessionStorage.setItem(key,'1');
+    }
+  }catch(error){/* Other views can still read the latest revision. */}
   batchEvidencePicker_.clearDraft(document.querySelector('#shared-evidence')).catch(()=>{});
   if(sharedPoolState_)for(const item of sharedPoolState_.queue.snapshot())sharedPoolState_.queue.remove(item.id);
   document.querySelectorAll('#rows [name=evidence]').forEach(input=>batchEvidencePicker_.clearDraft(input).catch(()=>{}));
@@ -1478,6 +1526,8 @@ function finishBatch(results){
   summary.textContent='تفاصيل الدفعة المكتملة — '+results.length+' حركة';receipt.append(summary,list);
   for(const row of results){const item=document.createElement('li');item.textContent='الحركة '+row.transactionId+'، القيد '+row.journalId+(row.loanRepayment?.employeeCredit>0?' — رصيد سداد زائد محفوظ لصالح الموظف: '+Number(row.loanRepayment.employeeCredit).toLocaleString('ar-EG')+' جنيه (ليس إيرادًا للشركة)':'');list.append(item)}
   preview.replaceChildren(receipt);document.querySelector('#source-text').focus();
+  try{sessionStorage.removeItem(batchAttemptKey+'.approval');}catch{}
+  if(completedId){const original=document.createElement('button');original.type='button';original.textContent='عرض أصل الدفعة المحفوظ';original.className='no-print';receipt.append(original);original.onclick=async()=>{original.disabled=true;try{const saved=await call('directConnection.batch.original',{id:completedId});if(!saved.readOnly||saved.postingAuthorized!==false)throw Error('تعذر التحقق من أصل الدفعة.');const panel=document.createElement('section'),note=document.createElement('p'),text=document.createElement('textarea');panel.className='no-print';note.textContent='نسخة للمراجعة فقط — '+saved.count+' صف. لا ينتج عنها تسجيل أو إعادة إرسال.';text.readOnly=true;text.value=saved.sourceText||'النص الأصلي غير متاح لهذه الدفعة القديمة.';text.style.cssText='width:100%;min-height:140px;box-sizing:border-box;resize:vertical';text.setAttribute('aria-label','النص الأصلي للدفعة المكتملة');panel.append(note,text);receipt.append(panel);original.remove();}catch(error){original.disabled=false;statusBox.textContent=batchFailure(error);}};}
 }
 function showBatchProgress_(state){
  if(!Array.isArray(state.confirmedRows))return;
@@ -1507,13 +1557,42 @@ async function waitForSameBatch_(id){
  }
  const error=Error('الخادم ما زال ينفذ نفس الدفعة. المسودة ومعرّفها محفوظان؛ تابع نفس الدفعة لاحقًا ولا تنشئ دفعة بديلة.');error.code='DIRECT_BATCH_IN_PROGRESS';throw error;
 }
+
+// RESTORED_BATCH_OWNER_REVIEW_20261213: no automatic financial replay.
+function restoredBatchReviewPanel_(current){
+ execute.disabled=true;approve.disabled=true;controls.disabled=true;file.disabled=true;
+ document.querySelector('#restored-batch-review')?.remove();
+ const panel=document.createElement('section');panel.id='restored-batch-review';panel.className='batch-progress';
+ const title=document.createElement('h3'),note=document.createElement('p');title.textContent='مراجعة نفس الدفعة بعد استرجاع البيانات';
+ note.textContent='المثبت في السجل الحالي: '+current.processedRows+' من '+current.totalRows+'. لن يُعاد تسجيله. الصفوف غير الموجودة: '+current.missingRows.map(i=>i+1).join('،')+'.';panel.append(title,note);statusBox.after(panel);
+ const check=document.createElement('button');check.type='button';check.textContent='إعادة فحص نفس الدفعة';check.onclick=async()=>{check.disabled=true;try{const state=await waitForSameBatch_(grantId);if(state.complete){panel.remove();execute.disabled=false;execute.textContent='فحص إيصال الدفعة المسجلة';}else restoredBatchReviewPanel_(state);}catch(error){note.textContent=batchFailure(error);check.disabled=false;}};panel.append(check);
+ if(current.heldRows.length){note.textContent+=' توجد حركات تحتاج مراجعة قيودها؛ لم يُسمح بإعادة التسجيل.';return;}
+ let original=[];try{const binding=JSON.parse(sessionStorage.getItem(batchAttemptKey+'.binding')||'null');if(binding?.id===grantId)original=binding.transactions||[];}catch{}
+ const pending=new Map((current.pendingInputs||[]).map(row=>[row.index,row.transaction]));
+ const rows=current.missingRows.map(index=>({index,transaction:pending.get(index)||original[index]}));
+ if(rows.some(row=>!row.transaction)){note.textContent+=' بيانات بعض الصفوف الأصلية غير محفوظة؛ احتفظ بالنص الأصلي للمراجعة. لم تُنشأ دفعة بديلة ولم يُرسل أي مبلغ.';return;}
+ const inspect=document.createElement('button');inspect.type='button';inspect.textContent='معاينة الصفوف غير الموجودة فقط';panel.append(inspect);
+ inspect.onclick=async()=>{inspect.disabled=true;try{
+  const reviewed=await call('directConnection.batch.restoredPreview',{id:grantId,dataEpoch:current.dataEpoch,rows,archiveVersion:1});
+  showRows(reviewed.rows.map(row=>row.transaction));
+  const explanation=document.createElement('p');explanation.textContent='المعاينة تخص الصفوف الأصلية: '+reviewed.rows.map(row=>row.index+1).join('،')+' فقط. راجع المبالغ والتواريخ والحسابات قبل الاعتماد.';
+  const label=document.createElement('label'),confirm=document.createElement('input'),accept=document.createElement('button');confirm.type='checkbox';label.append(confirm,document.createTextNode(' راجعت هذه الصفوف وأوافق على إعادة اعتمادها في نفس الدفعة'));accept.type='button';accept.textContent='اعتماد المتبقي في نفس الدفعة';accept.disabled=true;confirm.onchange=()=>accept.disabled=!confirm.checked;panel.append(explanation,label,accept);
+  accept.onclick=async()=>{if(!confirm.checked)return;accept.disabled=true;confirm.disabled=true;check.disabled=true;try{
+   const result=await call('directConnection.batch.restoredApprove',{id:grantId,dataEpoch:reviewed.dataEpoch,rows:reviewed.rows,fingerprint:reviewed.fingerprint,confirmed:true,archiveVersion:1});
+   if(!result.verified||result.id!==grantId)throw Error('تعذر تأكيد اعتماد نفس الدفعة.');
+   const state=await waitForSameBatch_(grantId);showBatchProgress_(state);panel.remove();batchResumeRenewedFor_=grantId;execute.disabled=false;execute.textContent='تسجيل المتبقي من نفس الدفعة';statusBox.textContent='تم اعتماد المتبقي فقط. لم يُسجل الآن أي مبلغ. اضغط تسجيل المتبقي لاستكمال نفس الدفعة.';
+  }catch(error){note.textContent=batchFailure(error)+' لم يُرسل أي مبلغ من شاشة المراجعة. أعد فحص نفس الدفعة قبل المتابعة.';check.disabled=false;confirm.disabled=false;accept.disabled=!confirm.checked;}};
+ }catch(error){note.textContent=batchFailure(error);inspect.disabled=false;}};
+}
+
 let batchResumeRenewedFor_='';
-async function renewSameBatchWindow_(current){if(!current.complete&&!current.busy&&(current.expired||batchResumeRenewedFor_!==grantId)){await call('directConnection.batch.resume',{id:grantId});batchResumeRenewedFor_=grantId;return await waitForSameBatch_(grantId);}return current;}
+async function renewSameBatchWindow_(current){if(current.restoreReview&&!current.complete){restoredBatchReviewPanel_(current);return current;}if(!current.complete&&!current.busy&&(current.expired||batchResumeRenewedFor_!==grantId)){await call('directConnection.batch.resume',{id:grantId});batchResumeRenewedFor_=grantId;return await waitForSameBatch_(grantId);}return current;}
 execute.onclick=async()=>{
  if(!grantId||execute.disabled)return;execute.disabled=true;controls.disabled=true;approve.disabled=true;
  try{sessionStorage.setItem(batchAttemptKey,grantId)}catch{}
  try{
   let result=await renewSameBatchWindow_(await waitForSameBatch_(grantId));
+  if(result.restoreReview&&!result.complete)return;
   let retryFailed=result.needsReview===true;
   for(let step=0;!result.complete&&step<MAX_BATCH_ROWS*3;step++){
    if(result.expired){const error=Error('انتهت مدة الاعتماد. لا تنشئ دفعة جديدة؛ استخدم استئناف نفس الدفعة بعد مراجعة حالتها.');error.code='DIRECT_APPROVAL_EXPIRED';throw error;}
@@ -1527,7 +1606,7 @@ execute.onclick=async()=>{
   if(!result.complete||!Array.isArray(result.results)||!result.results.length||result.results.some(row=>!row.transactionId||!row.journalId))throw Error('لم يكتمل تأكيد كل الصفوف بعد؛ معرّف نفس الدفعة محفوظ.');
   statusBox.textContent='اكتمل تسجيل '+result.results.length+' حركة. جارٍ فحص القيود النهائي، ولن يعاد تسجيلها.';
   const verification=await call('directConnection.batch.verify',{id:grantId,expectedCount:result.results.length});
-  if(!verification?.ok)throw Error('الحركات مسجلة لكن المطابقة النهائية تحتاج مراجعة؛ لا تعِد إرسالها كدفعة جديدة.');
+  if(!verification?.ok){if(verification?.sourceStatus)showBatchProgress_(verification.sourceStatus);throw Error('الحركات تحتاج مراجعة المطابقة النهائية؛ راجع الصفوف المحددة، ولا تعِد إرسالها كدفعة جديدة.');}
   finishBatch(result.results);const completedProgress=document.querySelector('#batch-row-status-panel details');if(completedProgress)completedProgress.open=false;
  }catch(error){statusBox.textContent=batchFailure(error)+' معرّف الدفعة محفوظ؛ الزر يتابع نفس الدفعة فقط.';execute.textContent='متابعة حالة نفس الدفعة';execute.disabled=false;}
 };
@@ -1543,6 +1622,7 @@ call('directConnection.lookups',{entryCapabilities:['SITE_MATERIAL_SALE_V1']}).t
     let current;
     try{current=await waitForSameBatch_(grantId);}catch(error){if(error.code!=='FORBIDDEN')throw error;await call('directConnection.batch.resume',{id:grantId});current=await waitForSameBatch_(grantId);}
     current=await renewSameBatchWindow_(current);
+    if(current.restoreReview&&!current.complete)return;
     execute.disabled=false;execute.textContent=current.complete?'فحص إيصال الدفعة المسجلة':'متابعة نفس الدفعة';
     statusBox.textContent='تم تأكيد '+current.processedRows+' من '+current.totalRows+' صف؛ '+(current.complete?'كل الحركات مسجلة. اضغط فحص الإيصال.':'المتبقي '+(current.totalRows-current.processedRows)+'. اضغط متابعة نفس الدفعة دون إعادة إدخال النص.');
     return;

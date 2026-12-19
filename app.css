@@ -1316,3 +1316,15 @@ body.v5-shell .workspace-tab[data-drop-side="after"]{box-shadow:inset -4px 0 0 #
 .owner-performance-table thead th{z-index:2}.owner-performance-table td{font-size:14px;padding:12px 10px}.owner-performance-table tbody td:nth-child(2),.owner-performance-table tbody td:nth-child(3),.owner-performance-table tbody td:nth-child(4){background:#f5faf8}.owner-performance-table tbody td:nth-child(5){background:#fffaf2}.owner-performance-table tbody td:nth-child(6){background:#f1f6fb;font-weight:700}
 .company-row-review{min-width:180px;line-height:1.7}.company-row-review summary{cursor:pointer;font-weight:600}.company-row-review button{display:block;margin-top:8px;width:100%}.company-performance-evidence{margin-top:16px;padding:16px;border:1px solid #c9e3db;border-radius:12px;background:#f7fbfa}.company-performance-evidence td{white-space:normal;min-width:90px}.owner-performance-year{padding:12px 0;border-bottom:1px solid #dcebe5}.owner-performance-year>summary{cursor:pointer;line-height:1.8;font-weight:600}
 @media print{.company-row-review{display:none}.owner-performance-table tbody th{position:static!important;color:#173d36!important;background:#edf6f3!important;min-width:0!important}.owner-performance-table td{font-size:8pt!important;white-space:normal!important}.owner-performance-year{break-inside:avoid}}
+
+
+/* Source evidence is a reading panel, not a flex toolbar. */
+.company-performance-evidence.no-print{display:block;min-width:0;max-width:100%;box-sizing:border-box}
+.company-performance-evidence>.section-heading{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.company-performance-evidence>.report-note{display:block;width:100%;box-sizing:border-box;line-height:1.8;margin:12px 0}
+.company-performance-evidence>.report-table{max-width:100%;overflow:auto}
+.company-performance-evidence table{width:100%;table-layout:fixed}
+.company-performance-evidence th,.company-performance-evidence td{vertical-align:top;white-space:normal;overflow-wrap:anywhere;line-height:1.7}
+@media(max-width:650px){.company-performance-evidence>.report-table{overflow:visible}.company-performance-evidence table,.company-performance-evidence tbody{display:block;width:100%;min-width:0}.company-performance-evidence thead{display:none}.company-performance-evidence tr{display:block;margin:12px 0;padding:12px;background:#fff;border:1px solid #d2e7e0;border-radius:12px}.company-performance-evidence td{display:block;min-width:0!important;width:100%;padding:7px 0!important;border:0!important;box-sizing:border-box}.company-performance-evidence td::before{content:attr(data-label);display:block;font-size:.88em;font-weight:700;color:#40675f;margin-bottom:2px}}
+
+.panel.period-report-panel{display:block;min-width:0}
