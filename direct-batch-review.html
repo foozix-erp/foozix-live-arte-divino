@@ -627,12 +627,12 @@ function batchNearToken_(a,b){
  const shorter=a.length<b.length?a:b,longer=a.length<b.length?b:a;let i=0,j=0,skipped=false;
  while(i<shorter.length&&j<longer.length){if(shorter[i]===longer[j]){i++;j++;}else{if(skipped)return false;skipped=true;j++;}}return true;
 }
-function batchEntitySpans_(text,record,isProject=false,selected=false){
+function batchEntitySpans_(text,record,isProject=false,selected=false,knownProjectClient=false){
  const words=[...String(text).matchAll(/[\p{L}\p{N}\p{M}ـ]+/gu)],tokens=words.map(x=>normalizeBatchSearch(x[0])),spans=[];
  const names=['الاسم العربي','الاسم الإنجليزي','الاسم'].flatMap(k=>batchNameVariants(record[k],isProject,!isProject));
  for(const name of names){const parts=name.split(' ');for(let i=0;i+parts.length<=tokens.length;i++){
    const segment=tokens.slice(i,i+parts.length);let match=false;
-   if(isProject&&parts.length>=2){let differences=0;match=parts.every((p,j)=>{if(p!==segment[j])differences++;return batchNearToken_(p,segment[j]);})&&differences<=1;}
+   if(isProject&&(parts.length>=2||((selected||knownProjectClient)&&/^[\u0621-\u064a]{4,}$/u.test(name)&&/^[\u0621-\u064a]{4,}$/u.test(segment[0])))){let differences=0;match=parts.every((p,j)=>{if(p!==segment[j])differences++;return batchNearToken_(p,segment[j]);})&&differences<=1;}
    if(!isProject&&parts.length>=2){const key=batchPartyPhonetic_(name);match=key.length>=5&&key===batchPartyPhonetic_(segment.join(' '));}
    if(match)spans.push([words[i].index,words[i+parts.length-1].index+words[i+parts.length-1][0].length]);
  }}
@@ -649,7 +649,7 @@ function batchResolveProject_(text,projects,clients){
  const mentions=(projects||[]).filter(p=>batchNameSpans(text,names.flatMap(n=>batchNameVariants(p[n],true))).length);
  const candidates=(projects||[]).filter(p=>!client||p['معرف العميل']===client['معرف العميل']);
  let project=findBatchMatch(text,candidates,'معرف المشروع',names);
- if(!project&&!mentions.length){const fuzzy=candidates.filter(p=>batchEntitySpans_(text,p,true).length);if(fuzzy.length===1)project=fuzzy[0];}
+ if(!project&&!mentions.length){const fuzzy=candidates.filter(p=>batchEntitySpans_(text,p,true,false,Boolean(client)).length);if(fuzzy.length===1)project=fuzzy[0];}
  const conflict=Boolean(client&&exactAll&&exactAll['معرف العميل']!==client['معرف العميل']);
  const review=conflict||(!project&&mentions.length>0);
  return {client,project:conflict?undefined:project,review};
@@ -718,6 +718,12 @@ function batchFinishItem(text, items){
     [/(?:مشتريات|مون|خامات).*سيكا/u,/^اعمال العزل المائي مشتريات$/u],
     [/(?:تقفيل|تركيب|مصنعيات|مصنعيه).*سيكا/u,/^اعمال العزل المائي مصنعيات$/u],
     [/(?:خلاط|شطافه|محابس دفن)/u,/^اعمال السباكه مشتريات$/u],
+    [/(?:^| )(?:حوض|احواض)(?: |$)|ستانلس/u,/^اعمال السباكه مشتريات$/u],
+    [/(?:مون|مشتريات|خامات) (?:ال)?سباكه/u,/^اعمال السباكه مشتريات$/u],
+    [/(?:^| )سباك(?: |$)/u,/^اعمال السباكه مصنعيات$/u],
+    [/(?:^| )(?:تكييف|تكييفات|كونسيلد)(?: |$)/u,/^اعمال التكييف والتهويه$/u],
+    [/(?:^| )نظافه(?: |$)/u,/^اعمال النظافه$/u],
+    [/(?:بلاستيك|اقفال|كوالين).*(?:لاسوار|للاسوار|الاسوار|اسوار)/u,/^الاعمال المعدنيه$/u],
     [/(?:صب خرسانه|يوميه مباني)/u,/^اعمال البناء مصنعيات$/u],
     [/(?:تركيب|مصنعيه|مصنعيات).*(?:نوافير|نافوره)/u,/^اعمال تنسيق المواقع مصنعيات$/u],
     [/(?:نوافير|نافوره)/u,/^اعمال تنسيق المواقع مشتريات$/u],
@@ -770,7 +776,7 @@ function summarizeBatchDescription(text){
   const normalized=text.replace(/^(?:(?:تم\s+)?(?:استلمنا|استلمت|استلام|تحصيل)|وصلنا|قبضنا|دفعنا)\s+(?:مبلغ\s+)?/u,'')
     .replace(/^(?:مصروف مشروع|دفع مورد|دفع مقاول)\s*[:،–—-]?\s*/u,'')
     .replace(/^فاتور[هة]\s+((?:(?:مون|نقل)\s+)?)ب\s*قيم[هة](?=\s|$)/u,'فاتورة $1')
-    .replace(/(?:^|\s)(?:بتاريخ|تاريخ)\s+\d{1,2}[/-]\d{1,2}(?:[/-]\d{4})?(?=\s|$)/gu,' ')
+    .replace(/(?:^|\s)(?:بتاريخ|تاريخ)\s+(?:اليوم|\d{1,2}[/-]\d{1,2}(?:[/-]\d{4})?)(?=\s|$)/gu,' ')
     .replace(/\s+(?:في|من|لدى|من\s+حساب|على\s+حساب)\s*$/u,'');
   const result=normalized.replace(/\s+/g,' ').replace(/^[\s،,:؛/—–-]+|[\s،,:؛/—–-]+$/g,'').trim();
   return /^(?:من|مبلغ|جنيه)?$/u.test(result)?'دفعة من العميل':result;
@@ -1040,8 +1046,16 @@ async function addRow(draft={}){
         draft.projectContext:undefined);
     const baseline=classifyBatchMovement(draft.text,lookups.movementTypes);
     const learned=matchBatchLearning(draft.description??draft.text);
-    const suggestedType=baseline||learned?.type||(matchedProject&&draft.amount?'PROJECT_EXPENSE':'');
+    const bankReceiptNeedsSource=!matchedProject&&baseline==='CUSTOMER_RECEIPT'&&
+      /(?:^| )دف(?:عه|عات) البنك عن شهر(?: |$)/u.test(normalizeBatchSearch(matchText));
+    const suggestedType=bankReceiptNeedsSource?'':baseline||learned?.type||(matchedProject&&draft.amount?'PROJECT_EXPENSE':'');
     if([...type.options].some(option=>option.value===suggestedType)){type.value=suggestedType;type.onchange()}
+    if(bankReceiptNeedsSource){
+      const hint=document.createElement('p');
+      hint.className='field-help';hint.setAttribute('role','status');
+      hint.textContent='حدد مصدر دفعة البنك ونوعها قبل الاعتماد؛ وصف الفترة لا يحدد جهة التحصيل.';
+      type.closest('td').append(hint);
+    }
     const matchedEmployee=batchEmployeeMatch_(matchText,lookups.employees);
     if(matchedEmployee&&!employee.disabled)employee.value=matchedEmployee['معرف الموظف'];
     const clientId=matchedProject?.['معرف العميل']||matchedClient?.['معرف العميل'];
@@ -1142,7 +1156,8 @@ document.querySelector('#add-row').onclick=async()=>{try{invalidateApproval();aw
 function parseBatchText(raw, projects=[], clients=[]){
   const drafts=[], totals=[];
   const paragraphBreak='__FOOZIX_BATCH_PARAGRAPH_BREAK__';
-  const lines=String(raw).split(/\r?\n/).flatMap(line=>{
+  const lines=String(raw).split(/\r?\n/).flatMap(sourceLine=>{
+    const line=sourceLine.replace(/\\+\s*$/u,'').trim();
     if(!line.trim())return [paragraphBreak];
     // Only explicit separators followed by a new amount or payment phrase start another row.
     return line.split(/[;؛](?=\s*(?:(?:[-•]\s*)?[0-9٠-٩۰-۹][0-9٠-٩۰-۹,.٬٫]*\s*(?:جنيه|ج|\s+\p{L})|(?:استلمنا|استلمت|تحصيل|دفعنا)\s+))/u);
@@ -1156,17 +1171,27 @@ function parseBatchText(raw, projects=[], clients=[]){
     const text=line.replace(/[٠-٩۰-۹]/g,d=>String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(d)%10))
       .replace(/(?<=\d)[,٬](?=\d{3}(?:\D|$))/g,'').replace(/٫/g,'.');
     if(/^[-—–_ـ]{3,}$/.test(text)){pending=null;projectContext=group=lastMovement=undefined;continue}
-    const dated=text.match(/^(?:بتاريخ\s+)?(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?(?:\s+(CIB|QNB))?$/i);
+    const dated=text.match(/^(?:(CIB|QNB)\s+)?(?:بتاريخ\s+)?(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?(?:\s+(CIB|QNB))?$/i);
     if(dated){
-      const year=dated[3]||date.slice(0,4);
-      const candidate=year+'-'+dated[2].padStart(2,'0')+'-'+dated[1].padStart(2,'0');
+      const lineBank=(dated[1]||dated[5]||'').toUpperCase();
+      const conflictingHeaderBanks=Boolean(dated[1]&&dated[5]&&dated[1].toUpperCase()!==dated[5].toUpperCase());
+      const year=dated[4]||date.slice(0,4);
+      const candidate=year+'-'+dated[3].padStart(2,'0')+'-'+dated[2].padStart(2,'0');
       const checked=new Date(candidate+'T00:00:00Z');
       const parsedDate=year&&Number.isFinite(checked.getTime())&&checked.toISOString().slice(0,10)===candidate?candidate:'';
       if(/^بتاريخ\s+/u.test(text)){
         if(lastMovement)lastMovement.date=parsedDate;
+      }else if(dated[1]&&lastMovement&&!lastMovement.explicitDate&&!lastMovement.paymentDefault&&!lastMovement.bankConflict&&
+        (!lastMovement.explicitBank||lastMovement.explicitBank===lineBank)){
+        lastMovement.date=parsedDate;
+        lastMovement.explicitDate=Boolean(parsedDate);
+        lastMovement.bank=lastMovement.explicitBank=conflictingHeaderBanks?'':lineBank;
+        lastMovement.bankConflict=conflictingHeaderBanks;
+        date=parsedDate;
+        bank=lastMovement.bank;
       }else{
         date=parsedDate;
-        if(dated[4])bank=dated[4].toUpperCase();
+        if(lineBank)bank=conflictingHeaderBanks?'':lineBank;
         projectContext=group=lastMovement=undefined;
       }
       pending=null;continue;
@@ -1178,6 +1203,9 @@ function parseBatchText(raw, projects=[], clients=[]){
     const explicitBank=namedBanks.length===1?namedBanks[0]:'';
     const explicitCash=/(?:^|\s)(?:كاش|نقدي|نقدى|cash)(?=\s|$)/iu.test(text);
     if(/^(CIB|QNB)$/i.test(text)){
+      if(lastMovement&&!lastMovement.explicitBank&&!lastMovement.paymentDefault&&!lastMovement.bankConflict){
+        lastMovement.bank=lastMovement.explicitBank=explicitBank;
+      }
       bank=explicitBank;pending=null;projectContext=group=lastMovement=undefined;continue
     }
     if(/^(?:(?:CIB|QNB)\s+)?(?:[إأا]جمالي|المجموع)/iu.test(text)){
@@ -1236,7 +1264,7 @@ function parseBatchText(raw, projects=[], clients=[]){
     }
     description=description.replace(/(?:^|\s)(?:كاش|نقدي|نقدى|cash)(?=\s|$)/giu,' ').replace(/\s+/g,' ').trim();
     const draft={date:rowDate,bank:bankConflict||explicitCash?'':explicitBank||bank,paymentDefault:explicitCash?'CASH':undefined,amount,text:line,description,
-      projectContext:explicitProject||inheritedProject,projectNeedsReview:resolution.review,explicitBank,bankConflict,amountConflict};
+      projectContext:explicitProject||inheritedProject,projectNeedsReview:resolution.review,explicitBank,explicitDate:Boolean(inlineDate),bankConflict,amountConflict};
     drafts.push(draft);
     if(explicitProject)projectContext=explicitProject;
     lastMovement=amount?draft:undefined;
