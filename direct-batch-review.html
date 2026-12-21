@@ -437,6 +437,9 @@ function batchReferenceName_(row,englishFirst=false){
   const text=row['البند الفرعي']?[row['المجموعة الرئيسية'],row['البند الفرعي']].filter(Boolean).join(' — '):localizedName||row['الاسم']||row['اسم الحساب']||row['الوصف'];
   return String(text||'').trim()||'الاسم غير متاح';
 }
+function batchMovementLabel_(id,label){
+  return id==='CUSTOMER_DIRECT_PAYMENT'?'مصروف مشروع — دفعه العميل مباشرة':label;
+}
 function picker(rows,id,label){
   const select=document.createElement('select');
   select.add(new Option('اختيار…',''));
@@ -862,9 +865,9 @@ async function addRow(draft={}){
   };
   const field=(name,type,value)=>{const input=document.createElement('input');input.type=type;input.value=value||'';return put(name,input)};
   const date=field('transactionDate','date',draft.date);date.required=true;
-  const type=put('type',picker(lookups.movementTypes.map(([id,name])=>({id,name})),'id',x=>x.name));type.required=true;
+  const type=put('type',picker(lookups.movementTypes.map(([id,name])=>({id,name:batchMovementLabel_(id,name)})),'id',x=>x.name));type.required=true;
   const directPaymentHint=document.createElement('small');
-  directPaymentHint.textContent='العميل دفع مباشرة. لا حركة على حسابات الشركة.';
+  directPaymentHint.textContent='تظهر قيمة المصروف في تكلفة المشروع. الأثر على رصيد دفعات العميل هو النسبة المستحقة فقط.';
   directPaymentHint.className='field-help';type.closest('td').append(directPaymentHint);
   const client=put('clientId',picker(lookups.clients,'معرف العميل'));client.required=true;
   const project=put('projectId',picker(lookups.projects,'معرف المشروع'));project.required=true;
@@ -965,7 +968,7 @@ async function addRow(draft={}){
     assetLocation.disabled=type.value!=='FIXED_ASSET_PURCHASE';
     for(const input of [markup,tax,detailFields.querySelector('[name=taxable]'),detailFields.querySelector('[name=taxInvoiceNumber]'),detailFields.querySelector('[name=taxInvoiceDate]')]){input.disabled=paired||type.value==='SITE_MATERIAL_SALE';input.closest('label').style.display=type.value==='SITE_MATERIAL_SALE'?'none':'';}
     const chargeWasDisabled=allocationWasDisabled;
-    charge.disabled=company.disabled=!['PROJECT_EXPENSE','CUSTOMER_DIRECT_PAYMENT'].includes(type.value);
+    charge.disabled=company.disabled=type.value!=='PROJECT_EXPENSE';
     if(chargeWasDisabled&&!charge.disabled)charge.checked=true;
     original.required=linked;original.disabled=!linked;
     evidence.disabled=false;draftIdentity.disabled=false;sharedIds.disabled=false;independent.disabled=false;
@@ -973,6 +976,7 @@ async function addRow(draft={}){
     for(const input of row.querySelectorAll('input,select')){
       if(input.disabled&&input!==receiptPurpose){if(input.type==='checkbox')input.checked=false;else input.value=''}
     }
+    if(directPayment)charge.checked=true;
     SiteSaleFields.refresh(saleFields,type.value==='SITE_MATERIAL_SALE');if(type.value==='SITE_MATERIAL_SALE')details.open=true;
     original.replaceChildren(new Option('اختيار…',''));
     if(linked){
@@ -1411,7 +1415,11 @@ document.querySelector('#batch-editor').onsubmit=async event=>{
       item.taxable=get('taxable').checked;item.taxRate=Number(get('taxRate').value)/100;
       item.noEvidenceConfirmation=get('noEvidenceConfirmation').checked;item.confirmDuplicate=get('confirmDuplicate').checked;
       const incoming=['CUSTOMER_RECEIPT','EMPLOYEE_LOAN_REPAYMENT','PARTNER_DEPOSIT','BANK_INTEREST','OTHER_INCOME','PURCHASE_RETURN_CASH','SITE_MATERIAL_SALE'].includes(item.type);
-      if(item.type==='CUSTOMER_DIRECT_PAYMENT')item.paymentMethod='DIRECT_CLIENT';
+      if(item.type==='CUSTOMER_DIRECT_PAYMENT'){
+        item.paymentMethod='DIRECT_CLIENT';
+        item.chargeClient=true;
+        item.companyBears=false;
+      }
       else if(!['PROJECT_INVOICE','PURCHASE_RETURN_CREDIT'].includes(item.type))item[incoming?'targetAccountId':'sourceAccountId']=get('accountId').value;
       if(linkedReturnTypes.includes(item.type)){
         item.originalId=get('originalId').value;
@@ -1473,7 +1481,7 @@ function showRows(rows){
   for(const row of rows){
     const tr=body.insertRow();
     const sale=row.type==='SITE_MATERIAL_SALE'?JSON.parse(row.saleMeta||'{}'):null;
-    const type=sale?(sale.beneficiary==='CLIENT'?'حصيلة بيع خامات لحساب العميل':'بيع خامات لصالح الشركة'):(lookups?.movementTypes?.find(([id])=>id===row.type)?.[1]||row.type);
+    const type=sale?(sale.beneficiary==='CLIENT'?'حصيلة بيع خامات لحساب العميل':'بيع خامات لصالح الشركة'):batchMovementLabel_(row.type,lookups?.movementTypes?.find(([id])=>id===row.type)?.[1]||row.type);
     const party=row.employeeId?label('employees','معرف الموظف',row.employeeId):label('parties','معرف الطرف',row.partyId);
     const category=row.receiptPurpose==='DESIGN'?'تصميم — بدون نسبة':row.expenseItemId?label('expenseItems','معرف بند المصروف',row.expenseItemId):label('finishItems','معرف البند',row.finishItemId);
     for(const value of [row.transactionDate,type,label('projects','معرف المشروع',row.projectId),
