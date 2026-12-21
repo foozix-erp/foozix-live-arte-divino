@@ -676,6 +676,9 @@ function batchEmployeeMatch_(text,employees){
  }
  return matches.size===1?matches.values().next().value:undefined;
 }
+function batchClientPaysDirectly_(text){
+  return /(?:^| )(?:دفع مباشر من العميل|من طرف العميل|من العميل مباشره|مدفوع(?:ه)? من العميل|دفع(?:ه)? العميل مباشره|العميل دفع(?:ها)? مباشره|paid directly by (?:the )?(?:client|customer))(?= |$)/u.test(normalizeBatchSearch(text));
+}
 function classifyBatchMovement(text, movementTypes){
   const normalized=normalizeBatchSearch(text);
   const has=pattern=>pattern.test(normalized);
@@ -694,6 +697,8 @@ function classifyBatchMovement(text, movementTypes){
   const incoming=has(/(?:^| )(?:استلمنا|استلمت|استلام مبلغ|تحصيل|تم التحصيل|وصلنا|قبضنا)(?: |$)/u);
   const outgoing=has(/(?:^| )(?:مصروف مشروع|دفع مورد|دفع مقاول|و?دفعنا|دفعنا للمصمم|اتدفع للمصمم|مشتريات|مون نقاشه|نقل مون|دف(?:عه|عات) زجاج|محابس دفن|ايجار شقه|اجور عمال|مصنعي(?:ه|ات) (?:سباك|كهربائي))(?: |$)/u);
   const externalDesign=design&&has(/(?:خارجي|خارجى|لمصمم|للمصمم|external|outsourc)/u);
+  if(!incoming&&batchClientPaysDirectly_(text))return 'CUSTOMER_DIRECT_PAYMENT';
+  if(!incoming&&has(/(?:^| )(?:مصاريف|مصروفات|اتعاب) (?:محامي|المحامي|محاماه|المحاماه)(?= |$)/u))return 'OPERATING_EXPENSE';
   if(externalDesign)return incoming?'':'PROJECT_EXPENSE';
   if(incoming&&outgoing)return '';
   if(incoming)return 'CUSTOMER_RECEIPT';
@@ -731,6 +736,8 @@ function batchFinishItem(text, items){
     [/حوض|ستانلس/u,/^اعمال السباكه مشتريات$/u],
     [/^(?!.*(?:مون|مشتريات|خامات|جوتن|فاتوره)).*(?:^| )(?:نقاش|نقاشه)(?: |$)/u,/^اعمال الدهانات مصنعيات$/u],
     [/(?:دف(?:عه|عات)|تركيب|مصنعيه|مصنعيات).*رخام|رخام.*(?:تلفزيون|تليفزيون|مكتبه|كونسول)/u,/^اعمال الرخام(?: والجرانيت والاحجار)? مصنعيات$/u],
+    [/(?:^| )(?:مشتريات|توريد|شراء|خامات|مون) (?:ال)?رخام(?= |$)/u,/^اعمال الرخام(?: والجرانيت والاحجار)? مشتريات$/u],
+    [/(?:^| )(?:مشتريات|توريد|شراء|خامات) (?:hdf|اتش دي اف)(?= |$)/u,/^اعمال الارضيات الخشبيه عاليه الكثافه مشتريات$/u],
     [/(?:ايجار|تاجير).*(?:مولد|براويطه|هيلتي|معده|معدات|ادوات)/u,/^ايجار معدات وادوات$/u],
     [/(?:^| )نقل(?: |$)/u,/^النقل مون وخامات وتشوين$/u],
     [/(?:بناء|طوبه|طوب|كانات|يوميه عامل تشو(?:ي|ب)ن طوب)/u,/^اعمال البناء مصنعيات$/u],
@@ -856,6 +863,9 @@ async function addRow(draft={}){
   const field=(name,type,value)=>{const input=document.createElement('input');input.type=type;input.value=value||'';return put(name,input)};
   const date=field('transactionDate','date',draft.date);date.required=true;
   const type=put('type',picker(lookups.movementTypes.map(([id,name])=>({id,name})),'id',x=>x.name));type.required=true;
+  const directPaymentHint=document.createElement('small');
+  directPaymentHint.textContent='العميل دفع مباشرة. لا حركة على حسابات الشركة.';
+  directPaymentHint.className='field-help';type.closest('td').append(directPaymentHint);
   const client=put('clientId',picker(lookups.clients,'معرف العميل'));client.required=true;
   const project=put('projectId',picker(lookups.projects,'معرف المشروع'));project.required=true;
   const party=put('partyId',picker(lookups.parties,'معرف الطرف'));
@@ -942,7 +952,10 @@ async function addRow(draft={}){
     finish.value=selectedFinish;
     finish.disabled=paired||['SUPPLIER_PAYMENT','SITE_MATERIAL_SALE'].includes(type.value)||(party.disabled&&!designReceipt);
     if(!finish.disabled&&!party.disabled&&party.value)party.onchange();
-    payment.disabled=account.disabled=creditReturn||['CUSTOMER_DIRECT_PAYMENT','PROJECT_INVOICE','PURCHASE_RETURN_CREDIT'].includes(type.value);
+    const directPayment=type.value==='CUSTOMER_DIRECT_PAYMENT';
+    directPaymentHint.hidden=!directPayment;
+    payment.closest('td').hidden=account.closest('td').hidden=directPayment;
+    payment.disabled=account.disabled=creditReturn||directPayment||['PROJECT_INVOICE','PURCHASE_RETURN_CREDIT'].includes(type.value);
     payment.required=account.required=!payment.disabled;
     employee.disabled=!['EMPLOYEE_LOAN','EMPLOYEE_LOAN_REPAYMENT','PAYROLL_PAYMENT','PARTNER_WITHDRAWAL','PARTNER_DEPOSIT'].includes(type.value);
     employee.required=!employee.disabled;employee.closest('td').hidden=employee.disabled;
@@ -1080,7 +1093,9 @@ async function addRow(draft={}){
     const matchedItem=batchFinishItem(matchText,lookups.finishItems);
     if(type.value==='OPERATING_EXPENSE'){
       const hiring=/توظيف|تعيين|وظايف/u.test(normalizeBatchSearch(draft.text));
-      const expenseMatch=(lookups.expenseItems||[]).filter(x=>hiring?/اعلان.*توظيف/u.test(normalizeBatchSearch(x['البند الفرعي']||'')):/^(?:دعايه و?اعلان|اعلانات|اعلان)$/u.test(normalizeBatchSearch(x['البند الفرعي']||'')));
+      const legal=/(?:^| )(?:محامي|المحامي|محاماه|المحاماه)(?= |$)/u.test(normalizeBatchSearch(matchText));
+      const expenseLabel=legal?/^محاماه$/u:hiring?/اعلان.*توظيف/u:/^(?:دعايه و?اعلان|اعلانات|اعلان)$/u;
+      const expenseMatch=(lookups.expenseItems||[]).filter(x=>expenseLabel.test(normalizeBatchSearch(x['البند الفرعي'])));
       if(expenseMatch.length===1)expense.value=expenseMatch[0]['معرف بند المصروف'];
     }
     const learnedItem=learned?.type===type.value?learned.item:'';
@@ -1136,11 +1151,11 @@ async function addRow(draft={}){
         target.value=destination[0]['معرف الحساب النقدي'];
       }
     }
-  }else if(draft.paymentDefault==='CASH'){
+  }else if(type.value!=='CUSTOMER_DIRECT_PAYMENT'&&draft.paymentDefault==='CASH'){
     payment.value='CASH';payment.onchange();
     const cashAccounts=[...account.options].filter(option=>option.value);
     if(cashAccounts.length===1)account.value=cashAccounts[0].value;
-  }else if(draft.bank){
+  }else if(type.value!=='CUSTOMER_DIRECT_PAYMENT'&&draft.bank){
     const matching=lookups.cashAccounts.filter(x=>x['النوع']==='BANK'&&
       String(x['الاسم']).toUpperCase().split(/[^A-Z]+/).includes(draft.bank));
     if(matching.length===1){payment.value='BANK_TRANSFER';payment.onchange();account.value=matching[0]['معرف الحساب النقدي']}
@@ -1275,8 +1290,14 @@ function parseBatchText(raw, projects=[], clients=[]){
     const actual=rows.reduce((sum,row)=>sum+Math.round(Number(row.amount)*100),0)/100;
     return actual===expected?[]:[{label,expected,actual,difference:(Math.round(actual*100)-Math.round(expected*100))/100}];
   });
+  for(const draft of drafts){
+    if(batchClientPaysDirectly_(draft.text)&&classifyBatchMovement(draft.text)==='CUSTOMER_DIRECT_PAYMENT'){
+      Object.assign(draft,{paymentDefault:'DIRECT_CLIENT',bank:'',bankConflict:false});
+    }
+  }
   return {drafts,totals,discrepancies};
 }
+function batchMissingAccount_(row){return !row.bank&&!row.bankConflict&&!['CASH','DIRECT_CLIENT'].includes(row.paymentDefault);}
 function batchToday(){
   const now=new Date();
   return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -1284,7 +1305,7 @@ function batchToday(){
 function batchDraftGaps(parsed){
   return {
     missingDate:parsed.drafts.filter(row=>!row.date).length,
-    missingAccount:parsed.drafts.filter(row=>!row.bank&&row.paymentDefault!=='CASH'&&!row.bankConflict).length,
+    missingAccount:parsed.drafts.filter(batchMissingAccount_).length,
     bankConflicts:parsed.drafts.filter(row=>row.bankConflict).length
   };
 }
@@ -1292,7 +1313,7 @@ function applyBatchDefaults(parsed,{dateMode='REVIEW',accountMode='REVIEW',today
   return {...parsed,drafts:parsed.drafts.map(row=>{
     const draft={...row};
     if(!draft.date&&dateMode==='TODAY')draft.date=today;
-    if(!draft.bank&&draft.paymentDefault!=='CASH'&&!draft.bankConflict){
+    if(batchMissingAccount_(draft)){
       if(['CIB','QNB'].includes(accountMode))draft.bank=accountMode;
       else if(accountMode==='CASH')draft.paymentDefault='CASH';
     }
@@ -1322,7 +1343,7 @@ async function addParsedBatch(parsed){
     try{sessionStorage.setItem(warningKey,warningText.textContent)}catch{}
   }
   saveBatchDraft();
-  const incomplete=parsed.drafts.filter(row=>!row.date||!row.amount||row.bankConflict||row.projectNeedsReview||(!row.bank&&row.paymentDefault!=='CASH')).length;
+  const incomplete=parsed.drafts.filter(row=>!row.date||!row.amount||row.bankConflict||row.projectNeedsReview||batchMissingAccount_(row)).length;
   statusBox.textContent='اتضاف '+parsed.drafts.length+' صف للمسودة.'+
     (incomplete?' '+incomplete+' صف يحتاج مراجعة التاريخ أو المبلغ أو الحساب أو تحديد المشروع.':'')+
     (parsed.totals.length?' سطور الإجمالي للمراجعة فقط: '+parsed.totals.join('، ')+'.':'');
