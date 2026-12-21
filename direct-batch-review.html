@@ -866,9 +866,6 @@ async function addRow(draft={}){
   const field=(name,type,value)=>{const input=document.createElement('input');input.type=type;input.value=value||'';return put(name,input)};
   const date=field('transactionDate','date',draft.date);date.required=true;
   const type=put('type',picker(lookups.movementTypes.map(([id,name])=>({id,name:batchMovementLabel_(id,name)})),'id',x=>x.name));type.required=true;
-  const directPaymentHint=document.createElement('small');
-  directPaymentHint.textContent='تظهر قيمة المصروف في تكلفة المشروع. الأثر على رصيد دفعات العميل هو النسبة المستحقة فقط.';
-  directPaymentHint.className='field-help';type.closest('td').append(directPaymentHint);
   const client=put('clientId',picker(lookups.clients,'معرف العميل'));client.required=true;
   const project=put('projectId',picker(lookups.projects,'معرف المشروع'));project.required=true;
   const party=put('partyId',picker(lookups.parties,'معرف الطرف'));
@@ -942,6 +939,14 @@ async function addRow(draft={}){
     if(paired&&!payment.value&&!creditReturn){payment.value='CASH';payment.onchange()}
     client.required=project.required=projectType;
     client.disabled=project.disabled=!projectType;
+    client.closest('td').hidden=project.closest('td').hidden=!projectType;
+    if(!projectType){
+      client.replaceChildren(new Option('اختيار…',''));
+      project.replaceChildren(new Option('اختيار…',''));
+    }else if(client.options.length===1){
+      client.replaceChildren(...picker(lookups.clients,'معرف العميل').options);
+      client.onchange();
+    }
     party.disabled=!creditReturn&&!['PROJECT_EXPENSE','CUSTOMER_DIRECT_PAYMENT','SUPPLIER_PAYMENT','SITE_MATERIAL_SALE'].includes(type.value);
     party.required=creditReturn||type.value==='SUPPLIER_PAYMENT';if(type.value==='SITE_MATERIAL_SALE')party.closest('label').firstChild.textContent='المشتري «اختياري»';else party.closest('label').firstChild.textContent='المورد';
     agreement.disabled=paired||party.disabled||type.value==='SITE_MATERIAL_SALE';
@@ -956,7 +961,6 @@ async function addRow(draft={}){
     finish.disabled=paired||['SUPPLIER_PAYMENT','SITE_MATERIAL_SALE'].includes(type.value)||(party.disabled&&!designReceipt);
     if(!finish.disabled&&!party.disabled&&party.value)party.onchange();
     const directPayment=type.value==='CUSTOMER_DIRECT_PAYMENT';
-    directPaymentHint.hidden=!directPayment;
     payment.closest('td').hidden=account.closest('td').hidden=directPayment;
     payment.disabled=account.disabled=creditReturn||directPayment||['PROJECT_INVOICE','PURCHASE_RETURN_CREDIT'].includes(type.value);
     payment.required=account.required=!payment.disabled;
@@ -1003,10 +1007,11 @@ async function addRow(draft={}){
     agreement.value=[...agreement.options].some(x=>x.value===selected)?selected:'';
   }
   client.onchange=()=>{
+    if(client.disabled)return;
     project.replaceChildren(...picker((lookups.projects||[]).filter(p=>!client.value||p['معرف العميل']===client.value),'معرف المشروع').options);
     agreements();
   };
-  project.onchange=()=>{const p=lookups.projects.find(p=>p['معرف المشروع']===project.value);if(p)client.value=p['معرف العميل'];if(type.value==='CUSTOMER_RECEIPT'&&String(p?.['نوع المشروع']||'').toUpperCase()==='DESIGN_ONLY'){receiptPurpose.value='DESIGN';type.onchange();details.open=true;}agreements()};
+  project.onchange=()=>{if(project.disabled)return;const p=lookups.projects.find(p=>p['معرف المشروع']===project.value);if(p)client.value=p['معرف العميل'];if(type.value==='CUSTOMER_RECEIPT'&&String(p?.['نوع المشروع']||'').toUpperCase()==='DESIGN_ONLY'){receiptPurpose.value='DESIGN';type.onchange();details.open=true;}agreements()};
   party.onchange=()=>{
     const selected=finish.value;
     const vendor=(lookups.parties||[]).find(item=>item['معرف الطرف']===party.value);
@@ -1051,7 +1056,7 @@ async function addRow(draft={}){
       if(!['type','clientId','projectId','partyId','paymentMethod'].includes(name))set(name,value);
     }
     if(type.value==='SITE_MATERIAL_SALE'){if(fields.saleMeta)SiteSaleFields.hydrate(saleFields,fields.saleMeta);else{delete saleFields.dataset.saleOwner;delete saleFields.dataset.saleBeneficiary;delete saleFields.dataset.saleCostMode;SiteSaleFields.refresh(saleFields,true);}}
-    refreshSharedChoices_();return;
+    refreshSharedChoices_();document.dispatchEvent(new Event('foozix:refresh-selects'));return;
   }
   type.onchange();
   if(draft.text){
@@ -1089,7 +1094,7 @@ async function addRow(draft={}){
     client.addEventListener('change',cleanSelectedNames);
     project.addEventListener('change',cleanSelectedNames);
     cleanSelectedNames();
-    if(resolution.review||draft.projectNeedsReview){const alert=document.createElement('p');alert.className='field-help';alert.setAttribute('role','status');alert.textContent='اسم المشروع يحتمل أكثر من اختيار أو يتعارض مع العميل؛ حدده قبل الاعتماد. لم يُستخدم مشروع السطر السابق.';project.closest('label').append(alert);project.addEventListener('change',()=>{alert.hidden=Boolean(project.value)});client.addEventListener('change',()=>{alert.hidden=Boolean(project.value)});}
+    if(!project.disabled&&(resolution.review||draft.projectNeedsReview)){const alert=document.createElement('p');alert.className='field-help';alert.setAttribute('role','status');alert.textContent='اسم المشروع يحتمل أكثر من اختيار أو يتعارض مع العميل؛ حدده قبل الاعتماد. لم يُستخدم مشروع السطر السابق.';project.closest('label').append(alert);project.addEventListener('change',()=>{alert.hidden=Boolean(project.value)});client.addEventListener('change',()=>{alert.hidden=Boolean(project.value)});}
     if(/(?:^| )(?:علي حسابنا|علي حساب الشركه|تتحمله الشركه)(?: |$)/u.test(normalizeBatchSearch(matchText))&&!company.disabled){
       company.checked=true;
       company.onchange();
@@ -1739,10 +1744,11 @@ function installDropdowns_(){
     select.dispatchEvent(new Event('change',{bubbles:true}));
   };
   const upgrade=()=>document.querySelectorAll('select:not([multiple])').forEach(select=>{
-    let binding=bindings.get(select);if(binding){if(select.matches(':disabled')){binding.pendingQuery=null;binding.input.setCustomValidity('');if(active?.select===select)close();}if(active?.select!==select&&binding.pendingQuery===null)binding.input.value=select.selectedOptions[0]?.textContent||'';if(binding.input.disabled!==select.matches(':disabled'))binding.input.disabled=select.matches(':disabled');return}
+    const disabled=select.matches(':disabled');
+    let binding=bindings.get(select);if(binding){if(disabled){binding.pendingQuery=null;binding.input.setCustomValidity('');if(active?.select===select)close();}if(active?.select!==select&&binding.pendingQuery===null)binding.input.value=disabled?'':select.selectedOptions[0]?.textContent||'';if(binding.input.disabled!==disabled)binding.input.disabled=disabled;return}
     const wrapper=document.createElement('span');wrapper.className='foozix-select';select.before(wrapper);wrapper.append(select);select.tabIndex=-1;
     const input=document.createElement('input');input.type='text';input.className='foozix-combobox';input.autocomplete='off';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');input.setAttribute('aria-controls',popup.id);input.setAttribute('aria-label',select.getAttribute('aria-label')||select.labels?.[0]?.childNodes?.[0]?.textContent?.trim()||select.name||'اختيار');wrapper.append(input);
-    binding={select,input,pendingQuery:null};if(select.form?.id==='agreementForm'&&['partyId','projectId'].includes(select.name))select.required=true;bindings.set(select,binding);input.value=select.selectedOptions[0]?.textContent||'';input.disabled=select.matches(':disabled');
+    binding={select,input,pendingQuery:null};if(select.form?.id==='agreementForm'&&['partyId','projectId'].includes(select.name))select.required=true;bindings.set(select,binding);input.value=disabled?'':select.selectedOptions[0]?.textContent||'';input.disabled=disabled;
     input.onfocus=()=>openOptions(binding);input.onclick=()=>{input.select();openOptions(binding)};input.oninput=()=>{const query=input.value,selected=select.selectedOptions[0]?.textContent||'';binding.pendingQuery=query===selected?null:query;if(binding.pendingQuery!==null&&select.value)clearChoice(select);input.value=query;input.setCustomValidity(query.trim()&&binding.pendingQuery!==null?(state.lang==='ar'?'اختر نتيجة من القائمة أو امسح البحث.':'Choose a result or clear the search.'):'');show(binding,query)};input.onkeydown=event=>{if(event.key==='Escape'){close();return}if(['ArrowDown','ArrowUp','Enter'].includes(event.key)){event.preventDefault();if(popup.hidden)show(binding,input.value);const buttons=[...popup.querySelectorAll('button')];if(event.key==='Enter'){if(highlight>=0)buttons[highlight]?.click();else if(buttons.length===1)buttons[0].click();return}highlight=(highlight+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;buttons[highlight]?.focus()}};
     input.addEventListener('input',()=>{if(!input.value.trim()){binding.pendingQuery=null;input.setCustomValidity('');clearChoice(select);input.value='';show(binding)}});
     select.addEventListener('change',()=>{if(select.value)delete select.dataset.foozixCleared;if(select.name==='clientId'&&select.value&&select.form?.projectId?.dataset)delete select.form.projectId.dataset.foozixCleared;if(select.value){binding.pendingQuery=null;input.setCustomValidity('');}if(binding.pendingQuery===null)input.value=select.selectedOptions[0]?.textContent||''});select.addEventListener('invalid',event=>{event.preventDefault();input.focus();show(binding)});
