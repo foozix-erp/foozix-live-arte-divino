@@ -403,7 +403,7 @@ function txAmountAndTail(extra=''){return `${extra}<label class="field">${t('amo
 function txTaxFields(){return `<label class="check-line field-wide"><input name="taxable" type="checkbox"><span>${state.lang==='ar'?'معاملة ضريبية':'Tax transaction'}</span></label><div class="tax-fields hidden field-wide"><div class="form-grid"><label class="field">${state.lang==='ar'?'نسبة الضريبة %':'Tax rate %'}<input name="taxRate" type="number" value="14" min="0" max="100" step=".01"></label><label class="field">${state.lang==='ar'?'المبلغ':'Amount'}<select name="taxMode"><option value="EXCLUSIVE">${state.lang==='ar'?'غير شامل الضريبة':'Tax exclusive'}</option><option value="INCLUSIVE">${state.lang==='ar'?'شامل الضريبة':'Tax inclusive'}</option></select></label><label class="check-line"><input name="taxRecoverable" type="checkbox" checked><span>${state.lang==='ar'?'ضريبة مشتريات قابلة للاسترداد':'Recoverable input VAT'}</span></label><label class="field">${state.lang==='ar'?'رقم الفاتورة الضريبية':'Tax invoice number'}<input name="taxInvoiceNumber"></label><label class="field">${state.lang==='ar'?'تاريخ الفاتورة':'Invoice date'}<input name="taxInvoiceDate" type="date"></label><label class="field">${state.lang==='ar'?'مرجع الفاتورة الإلكترونية «اختياري»':'E-invoice reference (optional)'}<input name="eInvoiceReference"></label></div></div>`}
 function txOperatingExpenseFields(){const fallback={'معرف بند المصروف':'7daa07b6-cee5-43bf-8b25-1ea6c71f7872','المجموعة الرئيسية':'تسويق ودعاية','البند الفرعي':'دعاية وإعلان','نشط':true},loaded=(state.data.expenseItems||[]).filter(x=>x&&x['معرف بند المصروف']&&x['المجموعة الرئيسية']&&x['البند الفرعي']),items=loaded.length?loaded:[fallback],groups=[...new Set(items.map(x=>x['المجموعة الرئيسية']).filter(Boolean))];state.data.expenseItems=items;return `<label class="field">${state.lang==='ar'?'المجموعة الرئيسية':'Main expense group'}<select name="expenseGroup" required><option value=""></option>${groups.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label><label class="field">${state.lang==='ar'?'بند المصروف':'Expense item'}<select name="expenseItemId" required><option value=""></option></select></label>`}
 function txDynamicFields(type){const projects=state.data.projects||[],clients=state.data.clients||[],parties=state.data.parties||[],employees=state.data.employees||[],items=state.data.finishItems||[],agreements=state.data.agreements||[];const project=txSelectSmart('projectId',t('project'),projects,'معرف المشروع','project-field');const client=txClientSelectSmart(clients);const party=txSelectSmart('partyId',state.lang==='ar'?'المورد أو المقاول':'Supplier or contractor',parties,'معرف الطرف','party-field');const employee=txSelectSmart('employeeId',t('employee'),employees,'معرف الموظف');const finish=txSelectSmart('finishItemId',state.lang==='ar'?'بند التشطيب':'Finishing item',items,'معرف البند');const agreement=txSelectSmart('agreementId',state.lang==='ar'?'الاتفاق المرتبط «اختياري»':'Linked agreement (optional)',agreements,'معرف الاتفاق','agreement-field');const desc=`<label class="field field-wide">${t('description')}<input name="description"></label>`;if(type==='PROJECT_EXPENSE')return `${client}${project}${party}${agreement}${finish}<label class="field">${state.lang==='ar'?'الكمية «اختياري»':'Quantity (optional)'}<input name="quantity" type="number" min="0" step=".01"></label><label class="field">${state.lang==='ar'?'الوحدة «اختياري»':'Unit (optional)'}<input name="unit" value="آخر"></label><label class="field">${state.lang==='ar'?'نسبة خاصة % «فارغة = نسبة المشروع»':'Override % (blank = project rate)'}<input name="markupRate" type="number" min="0" max="100" step=".01"></label>${desc}${txPayment('out')}${txAmountAndTail(`<div class="check-group field-wide"><label class="check-line"><input name="chargeClient" type="checkbox" checked><span>${state.lang==='ar'?'يُحمّل على العميل':'Charge client'}</span></label><label class="check-line"><input name="companyBears" type="checkbox"><span>${state.lang==='ar'?'تتحمله الشركة':'Company bears cost'}</span></label></div>`)} `;if(type==='CUSTOMER_RECEIPT')return `${client}${project}<label class="field">${state.lang==='ar'?'الغرض من الدفعة':'Payment purpose'}<select name="receiptPurpose" required><option value="EXECUTION">${state.lang==='ar'?'دفعة تنفيذ — لرصيد العميل':'Execution funding'}</option><option value="DESIGN">${state.lang==='ar'?'دفعة تصميم — إيراد للشركة بدون نسبة':'Design payment — company income, no markup'}</option></select></label><p class="field-help field-wide">${state.lang==='ar'?'دفعة التصميم منفصلة عن تمويل التنفيذ؛ لا تُضاف لرصيد العميل المتاح للصرف على التنفيذ ولا تُحسب عليها نسبة.':'Design income is separate from execution funding and carries no markup.'}</p><label class="field">${state.lang==='ar'?'حساب/مرجع العميل «اختياري»':'Client account/reference (optional)'}<input name="clientAccount" value="آخر"></label>${txPayment('in')}${txAmountAndTail()}`;if(type==='INTERNAL_TRANSFER')return `${txSelectSmart('sourceAccountId',state.lang==='ar'?'من حساب':'From account',state.data.cashAccounts||[],'معرف الحساب النقدي')}${txSelectSmart('targetAccountId',state.lang==='ar'?'إلى حساب':'To account',state.data.cashAccounts||[],'معرف الحساب النقدي')}${txAmountAndTail()}`;if(type==='EMPLOYEE_LOAN')return `${employee}${txPayment('out')}${txAmountAndTail()}`;if(type==='EMPLOYEE_LOAN_REPAYMENT')return `${employee}${txPayment('in')}${txAmountAndTail()}`;if(type==='PAYROLL_PAYMENT')return `${txPayment('out')}${txAmountAndTail(desc)}`;if(type==='PARTNER_WITHDRAWAL')return `${employee}${txPayment('out')}${txAmountAndTail()}`;if(type==='PARTNER_DEPOSIT')return `${employee}${txPayment('in')}${txAmountAndTail()}`;if(type==='OPERATING_EXPENSE')return `${desc}${txPayment('out')}${txAmountAndTail()}`;if(type==='BANK_FEE')return `${desc}${txPayment('out')}${txAmountAndTail()}`;if(type==='FIXED_ASSET_PURCHASE')return `${desc}<label class="field">${state.lang==='ar'?'الموقع «اختياري»':'Location (optional)'}<input name="assetLocation"></label>${txPayment('out')}${txAmountAndTail()}`;if(type==='OPENING_BALANCE'||type==='ADJUSTMENT')return `${txSelectSmart('sourceAccountId',state.lang==='ar'?'الحساب الدائن':'Credit account',state.data.cashAccounts||[],'معرف الحساب النقدي')}${txSelectSmart('targetAccountId',state.lang==='ar'?'الحساب المدين':'Debit account',state.data.cashAccounts||[],'معرف الحساب النقدي')}${txAmountAndTail(desc)}`;return ''}
-function txFormSmart(){const base=[['SITE_MATERIAL_SALE','بيع خامات الموقع','Site material sale','transactions'],['PROJECT_EXPENSE','مصروف مشروع / دفع مورد أو مقاول','Project expense / party payment','transactions'],['CUSTOMER_RECEIPT','تحصيل عميل','Customer receipt','transactions'],['INTERNAL_TRANSFER','تحويل داخلي','Internal transfer','transactions'],['EMPLOYEE_LOAN','سلفة موظف','Employee loan','loans'],['EMPLOYEE_LOAN_REPAYMENT','سداد سلفة','Loan repayment','loans'],['PAYROLL_PAYMENT','دفع رواتب','Payroll payment','payroll'],['PARTNER_WITHDRAWAL','مسحوبات شريك','Partner withdrawal','finance'],['PARTNER_DEPOSIT','إيداع شريك','Partner deposit','finance'],['OPERATING_EXPENSE','مصروف تشغيلي','Operating expense','transactions'],['BANK_FEE','رسوم بنكية','Bank fee','finance'],['FIXED_ASSET_PURCHASE','شراء أصل ثابت','Fixed asset purchase','assets']];if(canAction('finance','create'))base.push(['OPENING_BALANCE','رصيد افتتاحي','Opening balance','finance'],['ADJUSTMENT','تسوية محاسبية','Accounting adjustment','finance']);const types=base.filter(x=>canAction(x[3],'create')&&(x[0]!=='SITE_MATERIAL_SALE'||state.data.siteMaterialSalesEntryEnabled!==false)),batchAllowed=canAction('transactions','create'),today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);return `<div class="transaction-entry-header"><h1>${t('transaction')}</h1>${batchAllowed?`<button type="button" id="batchEntryToggle" class="batch-entry-link">${state.batchEntryOpen?(state.lang==='ar'?'إغلاق تسجيل الدفعة':'Close batch entry'):(state.lang==='ar'?'تسجيل دفعة حركات':'Batch entry')}</button>`:''}</div>${batchAllowed&&state.batchEntryOpen?`<section class="panel batch-entry-workspace"><iframe title="${state.lang==='ar'?'تسجيل دفعة حركات':'Batch transaction entry'}" src="https://foozix-erp.github.io/foozix-live-arte-divino/direct-batch-review.html?v=5.0.125-system.14"></iframe></section>`:''}<form id="tx" class="panel smart-form"><div class="form-grid"><label class="field">${t('date')}<input name="transactionDate" type="date" value="${today}" required></label><label class="field">${t('type')}<select name="type" required><option value=""></option>${types.map(x=>`<option value="${x[0]}">${state.lang==='ar'?x[1]:x[2]}</option>`).join('')}</select></label></div><div id="txDynamic" class="form-grid progressive"></div><button id="txSubmit" class="primary hidden">${t('submit')}</button></form>`}
+function txFormSmart(){const base=[['SITE_MATERIAL_SALE','بيع خامات الموقع','Site material sale','transactions'],['PROJECT_EXPENSE','مصروف مشروع / دفع مورد أو مقاول','Project expense / party payment','transactions'],['CUSTOMER_RECEIPT','تحصيل عميل','Customer receipt','transactions'],['INTERNAL_TRANSFER','تحويل داخلي','Internal transfer','transactions'],['EMPLOYEE_LOAN','سلفة موظف','Employee loan','loans'],['EMPLOYEE_LOAN_REPAYMENT','سداد سلفة','Loan repayment','loans'],['PAYROLL_PAYMENT','دفع رواتب','Payroll payment','payroll'],['PARTNER_WITHDRAWAL','مسحوبات شريك','Partner withdrawal','finance'],['PARTNER_DEPOSIT','إيداع شريك','Partner deposit','finance'],['OPERATING_EXPENSE','مصروف تشغيلي','Operating expense','transactions'],['BANK_FEE','رسوم بنكية','Bank fee','finance'],['FIXED_ASSET_PURCHASE','شراء أصل ثابت','Fixed asset purchase','assets']];if(canAction('finance','create'))base.push(['OPENING_BALANCE','رصيد افتتاحي','Opening balance','finance'],['ADJUSTMENT','تسوية محاسبية','Accounting adjustment','finance']);const types=base.filter(x=>canAction(x[3],'create')&&(x[0]!=='SITE_MATERIAL_SALE'||state.data.siteMaterialSalesEntryEnabled!==false)),batchAllowed=canAction('transactions','create'),today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);return `<div class="transaction-entry-header"><h1>${t('transaction')}</h1>${batchAllowed?`<button type="button" id="batchEntryToggle" class="batch-entry-link">${state.batchEntryOpen?(state.lang==='ar'?'إغلاق تسجيل الدفعة':'Close batch entry'):(state.lang==='ar'?'تسجيل دفعة حركات':'Batch entry')}</button>`:''}</div>${batchAllowed&&state.batchEntryOpen?`<section class="panel batch-entry-workspace"><iframe title="${state.lang==='ar'?'تسجيل دفعة حركات':'Batch transaction entry'}" src="https://foozix-erp.github.io/foozix-live-arte-divino/direct-batch-review.html?v=5.0.125-system.15"></iframe></section>`:''}<form id="tx" class="panel smart-form"><div class="form-grid"><label class="field">${t('date')}<input name="transactionDate" type="date" value="${today}" required></label><label class="field">${t('type')}<select name="type" required><option value=""></option>${types.map(x=>`<option value="${x[0]}">${state.lang==='ar'?x[1]:x[2]}</option>`).join('')}</select></label></div><div id="txDynamic" class="form-grid progressive"></div><button id="txSubmit" class="primary hidden">${t('submit')}</button></form>`}
 document.addEventListener('click',event=>{if(!event.target.closest('#batchEntryToggle'))return;state.batchEntryOpen=!state.batchEntryOpen;render()});
 function updateSmartTxDependencies(){const f=document.querySelector('#tx');if(!f)return;const type=f.type?.value,projectId=f.projectId?.value,clientId=f.clientId?.value,partyId=f.partyId?.value;if(type==='CUSTOMER_RECEIPT'&&f.projectId){const options=(state.data.projects||[]).filter(p=>!clientId||String(p['معرف العميل'])===String(clientId));f.projectId.innerHTML=txOptions(options,'معرف المشروع',projectId)}if(type==='PROJECT_EXPENSE'&&projectId){const p=(state.data.projects||[]).find(x=>String(x['معرف المشروع'])===String(projectId)),c=p&&(state.data.clients||[]).find(x=>String(x['معرف العميل'])===String(p['معرف العميل']));const out=document.querySelector('#projectClientName');if(out)out.value=c?(state.lang==='ar'?c['الاسم العربي']:c['الاسم الإنجليزي'])||c['الاسم العربي']:'';if(f.clientId)f.clientId.value=p?p['معرف العميل']:''}if(f.agreementId){const selected=f.agreementId.value,options=(state.data.agreements||[]).filter(a=>(!projectId||String(a['معرف المشروع'])===String(projectId))&&(!partyId||String(a['معرف الطرف'])===String(partyId))&&a['الحالة']==='ACTIVE');f.agreementId.innerHTML=txOptions(options,'معرف الاتفاق',selected)}const payment=f.paymentMethod?.value,accountType=payment==='CASH'?['CASH','CUSTODY']:['BANK_TRANSFER','CHEQUE'].includes(payment)?['BANK']:null;f.querySelectorAll('.account-field select').forEach(s=>{const selected=s.value,options=accountType?(state.data.cashAccounts||[]).filter(a=>accountType.includes(a['النوع'])):(state.data.cashAccounts||[]);s.innerHTML=txOptions(options,'معرف الحساب النقدي',selected)});const evidence=document.querySelector('#evidence'),cash=payment==='CASH'&&!evidencePicker_.count(evidence);document.querySelector('#cashConfirm')?.classList.toggle('hidden',!cash);const charge=f.chargeClient,company=f.companyBears;if(charge&&company){charge.onchange=()=>{if(charge.checked)company.checked=false};company.onchange=()=>{if(company.checked)charge.checked=false}}}
 async function submitSmartTx(f){const p=obj(f),file=document.querySelector('#evidence')?.files?.[0];try{if(file){const data=await new Promise((ok,bad)=>{const reader=new FileReader();reader.onload=()=>ok(String(reader.result).split(',')[1]);reader.onerror=bad;reader.readAsDataURL(file)});const uploaded=await api('document.upload',{name:file.name,mimeType:file.type,base64:data});if(!uploaded.ok)throw new Error(state.lang==='ar'?uploaded.messageAr:uploaded.messageEn);p.documentId=uploaded.data['معرف المستند']}p.idempotencyKey=f.dataset.requestKey||(f.dataset.requestKey=crypto.randomUUID());p.source='APPS_SCRIPT_WEB';const r=await api('transaction.createAndSubmit',p);if(!r.ok){if(r.code==='POTENTIAL_DUPLICATE'){document.querySelector('#duplicateConfirm')?.classList.remove('hidden');throw new Error(state.lang==='ar'?r.messageAr:r.messageEn)}if(r.code==='AGREEMENT_LIMIT_EXCEEDED'){document.querySelector('#agreementOverrun')?.classList.remove('hidden');throw new Error(state.lang==='ar'?r.messageAr:r.messageEn)}throw new Error(state.lang==='ar'?r.messageAr:r.messageEn)}state.notice={type:'ok',text:t('success')};await load();render()}catch(e){const n=document.querySelector('.notice');if(n){n.className='notice error';n.textContent=e.message}else alert(e.message)}}
@@ -608,7 +608,7 @@ document.addEventListener('click',async e=>{try{
 const legacyMultiRequestLoad=load;
 load=async function(){
   const viewName=state.view;
-  const response=await api('view.load',{view:viewName,includeFreshness:financialReadViews_.has(viewName)});
+  const response=await api('view.load',{view:viewName,includeFreshness:financialReadViews_.has(viewName),deferCompanyPerformance:viewName==="finance"});
   if(!response?.ok)throw new Error(response?msg(response):(state.lang==='ar'?'تعذر تحميل الصفحة؛ أعد المحاولة':'Unable to load this page; retry'));
   const {viewFreshness,...data}=response.data||{};
   if(state.view===viewName)Object.assign(state.data,data);
@@ -802,7 +802,54 @@ async function loadCompanyPerformanceEvidence_(button){
 }
 // COMPANY_PERFORMANCE_EVIDENCE_EVENTS_20261212
 document.addEventListener('click',event=>{const close=event.target.closest('.company-evidence-close');if(close){close.closest('.company-performance-evidence')?.remove();return;}const button=event.target.closest('.company-evidence-open');if(button){event.preventDefault();loadCompanyPerformanceEvidence_(button);}},true);
-const ownerFinanceSmartBase_=financeSmart;financeSmart=function(){return `${ownerFinanceSmartBase_()}${ownerMonthlyPerformancePanel_()}`};
+
+let ownerPerformanceRequest_;
+function ownerPerformanceLoadingText_(){
+  return state.lang==='ar'?'جارٍ تحميل أداء الشركة الشهري…':'Loading monthly company performance…';
+}
+function deferredOwnerPerformanceMarkup_(){
+  if(state.data.monthlyOwnerPerformance)return ownerMonthlyPerformancePanel_();
+  return '<div class="panel" data-owner-performance-pending role="status">'+ownerPerformanceLoadingText_()+'</div>';
+}
+function mountOwnerPerformance_(){
+  const containers=[...document.querySelectorAll('[data-owner-performance-pending]')].filter(node=>!node.dataset.bound);
+  const dashboard=state.data.financeDashboard,profile=state.profile;
+  if(!containers.length||!dashboard||!profile)return;
+  if(ownerPerformanceRequest_?.dashboard!==dashboard||ownerPerformanceRequest_?.profile!==profile){
+    const promise=api('accounting.monthlyOwnerPerformance',{}).then(response=>{
+      if(!response?.ok||!response.data)throw Error('MONTHLY_PERFORMANCE_LOAD_FAILED');
+      return response.data;
+    });
+    ownerPerformanceRequest_={dashboard,profile,promise};
+  }
+  const request=ownerPerformanceRequest_;
+  const current=()=>ownerPerformanceRequest_===request&&state.profile===profile&&state.data.financeDashboard===dashboard;
+  for(const container of containers){
+    container.dataset.bound='true';
+    request.promise.then(data=>{
+      if(!current()||!container.isConnected)return;
+      state.data.monthlyOwnerPerformance=data;
+      container.insertAdjacentHTML('beforebegin',ownerMonthlyPerformancePanel_());
+      container.remove();
+    }).catch(()=>{
+      if(!current()||!container.isConnected)return;
+      container.textContent=state.lang==='ar'?'تعذر تحميل أداء الشركة الشهري. ':'Unable to load monthly company performance. ';
+      const button=document.createElement('button');
+      button.type='button';button.className='secondary';
+      button.textContent=state.lang==='ar'?'إعادة المحاولة':'Retry';
+      button.onclick=()=>{
+        if(!current())return;
+        ownerPerformanceRequest_=null;
+        container.textContent=ownerPerformanceLoadingText_();
+        for(const node of document.querySelectorAll('[data-owner-performance-pending]'))delete node.dataset.bound;
+        mountOwnerPerformance_();
+      };
+      container.append(button);
+    });
+  }
+}
+const ownerFinanceSmartBase_=financeSmart;
+financeSmart=function(){return ownerFinanceSmartBase_()+deferredOwnerPerformanceMarkup_()+companyReviewMarkup_();};
 // BEGIN_GENERATED_CLOSE_COCKPIT_VIEW
 var FOOZIX_CLOSE_VIEW_=(function(){
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2416,10 +2463,22 @@ function bindCompanyReview(root, load) {
 
 return {render:renderCompanyReview,bind:bindCompanyReview};})();
 
-const companyReviewOwnerBase_=ownerMonthlyPerformancePanel_;
-ownerMonthlyPerformancePanel_=function(){const base=companyReviewOwnerBase_();if(!base)return base;const accounts=(state.data.cashAccounts||[]).map(row=>({id:String(row['معرف الحساب النقدي']),name:row['الاسم']}));return base+FOOZIX_COMPANY_REVIEW_VIEW_.render({today:new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),accounts});};
+function companyReviewMarkup_(){const accounts=(state.data.cashAccounts||[]).map(row=>({id:String(row['معرف الحساب النقدي']),name:row['الاسم']}));return FOOZIX_COMPANY_REVIEW_VIEW_.render({today:new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),accounts});}
 const companyReviewRenderBase_=render;
-render=function(){companyReviewRenderBase_();document.querySelectorAll('.company-review').forEach(root=>{if(root.dataset.bound)return;root.dataset.bound='true';FOOZIX_COMPANY_REVIEW_VIEW_.bind(root,async payload=>{const response=await api('accounting.companyReview',payload);if(!response.ok)throw new Error(msg(response));return response.data;});});};
+function bindCompanyReview_(root){
+  if(root.dataset.bound)return;
+  root.dataset.bound='true';
+  FOOZIX_COMPANY_REVIEW_VIEW_.bind(root,async payload=>{
+    const response=await api('accounting.companyReview',payload);
+    if(!response.ok)throw new Error(msg(response));
+    return response.data;
+  });
+}
+render=function(){
+  companyReviewRenderBase_();
+  document.querySelectorAll('.company-review').forEach(bindCompanyReview_);
+  mountOwnerPerformance_();
+};
 namedPdfPrintIds_.add('printCompanyReview');
 const companyReviewPdfTargetBase_=namedPdfTarget_;
 namedPdfTarget_=async function(id){if(id==='printCompanyReview'){const root=document.getElementById(id)?.closest('.company-review');if(!root?.prepareReviewReport_)throw Error('اعرض الحركات أولًا.');return root.prepareReviewReport_();}return companyReviewPdfTargetBase_(id);};
@@ -2961,7 +3020,7 @@ async function loadInitialWorkspaceView_(){
  if(!viewName){state.initialViewStatus=null;render();return;}
  const ticket={view:viewName,tabId:tabId,status:'loading',error:''};state.initialViewStatus=ticket;render();
  try{
-  const response=await api('view.load',{view:viewName,includeFreshness:financialReadViews_.has(viewName)});
+  const response=await api('view.load',{view:viewName,includeFreshness:financialReadViews_.has(viewName),deferCompanyPerformance:viewName==="finance"});
   if(!response?.ok)throw Error(response?(state.lang==='ar'?response.messageAr:response.messageEn):(state.lang==='ar'?'لم تصل بيانات الصفحة.':'No page data received.'));
   if(state.initialViewStatus!==ticket||state.view!==viewName||state.activeWorkspaceTab!==tabId)return;
   // A newer ordinary navigation/refresh may already have loaded this view.

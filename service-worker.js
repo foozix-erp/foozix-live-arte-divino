@@ -4,8 +4,8 @@ const PREVIOUS_CACHES=new Set([
   'foozix-live-5.0.125-home-recovery-20261217-v1',
   'foozix-live-5.0.125-home-recovery-20261217-v2'
 ]);
-const CACHE=CACHE_PREFIX+'5.0.125-system-final-view-speed-v14';
-const SHELL=['./','./index.html','./app.css?v=5.0.125-system.14','./app.js?v=5.0.125-system.14','./direct-batch-review.html?v=5.0.125-system.14','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./assets/brand/arte-divino-approved-transparent.png','./assets/brand/foozix-f-approved-transparent.png','./assets/brand/sidebar-circuit-background-approved.png','./assets/brand/sidebar-circuit-background-transparent.png','./assets/brand/opening-screen-circuit-background-approved.png','./assets/brand/arte-divino-opening-approved.png','./assets/brand/super-foozi-transparent-v2.png','./assets/profiles/khaled.png','./assets/profiles/sherif.png'];
+const CACHE=CACHE_PREFIX+'5.0.125-system-final-view-speed-v15';
+const SHELL=['./','./index.html','./app.css?v=5.0.125-system.15','./app.js?v=5.0.125-system.15','./direct-batch-review.html?v=5.0.125-system.15','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./assets/brand/arte-divino-approved-transparent.png','./assets/brand/foozix-f-approved-transparent.png','./assets/brand/sidebar-circuit-background-approved.png','./assets/brand/sidebar-circuit-background-transparent.png','./assets/brand/opening-screen-circuit-background-approved.png','./assets/brand/arte-divino-opening-approved.png','./assets/brand/super-foozi-transparent-v2.png','./assets/profiles/khaled.png','./assets/profiles/sherif.png'];
 // Finish the update after tabs using the previous shell have closed.
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(url=>new Request(url,{cache:'reload'}))))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE&&(key.startsWith(CACHE_PREFIX)||PREVIOUS_CACHES.has(key))).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
