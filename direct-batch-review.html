@@ -1094,6 +1094,12 @@ async function addRow(draft={}){
     for(const [name,value] of Object.entries(fields)){
       if(!['type','clientId','projectId','partyId','paymentMethod'].includes(name))set(name,value);
     }
+    if(type.value==='PROJECT_EXPENSE'&&fields.supplierAdvanceId&&Number(fields.supplierAdvanceApplied)>0){
+      advanceSelect.add(new Option('الدفعة المقدمة المحفوظة في المسودة',fields.supplierAdvanceId));
+      advanceSelect.value=fields.supplierAdvanceId;
+      advanceApplied.value=fields.supplierAdvanceApplied;
+      syncAdvance();
+    }
     if(type.value==='SITE_MATERIAL_SALE'){if(fields.saleMeta)SiteSaleFields.hydrate(saleFields,fields.saleMeta);else{delete saleFields.dataset.saleOwner;delete saleFields.dataset.saleBeneficiary;delete saleFields.dataset.saleCostMode;SiteSaleFields.refresh(saleFields,true);}}
     refreshSharedChoices_();document.dispatchEvent(new Event('foozix:refresh-selects'));return;
   }
