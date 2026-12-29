@@ -1121,9 +1121,14 @@ async function addRow(draft={}){
       type.closest('td').append(hint);
     }
     if(matchedEmployee&&!employee.disabled)employee.value=matchedEmployee['معرف الموظف'];
-    const clientId=matchedProject?.['معرف العميل']||matchedClient?.['معرف العميل'];
+    const normalizedAdvanceText=' '+normalizeBatchSearch(matchText)+' ';
+    const namedAdvanceProjects=type.value==='SUPPLIER_ADVANCE'?lookups.projects.filter(record=>
+      names.some(name=>{const alias=normalizeBatchSearch(record[name]||'');return alias.length>=3&&normalizedAdvanceText.includes(' '+alias+' ')})):null;
+    const selectedProject=namedAdvanceProjects?(namedAdvanceProjects.length===1?namedAdvanceProjects[0]:null):matchedProject;
+    const clientId=selectedProject?.['معرف العميل']||(!namedAdvanceProjects&&matchedClient?.['معرف العميل']);
     if(clientId&&!client.disabled){client.value=clientId;client.onchange()}
-    if(matchedProject&&!project.disabled){project.value=matchedProject['معرف المشروع'];project.onchange()}
+    if(namedAdvanceProjects&&!selectedProject){client.value='';project.value='';}
+    if(selectedProject&&!project.disabled){project.value=selectedProject['معرف المشروع'];project.onchange()}
     const description=row.querySelector('[name=description]');
     const cleanSelectedNames=()=>{
       if(description.dataset.edited)return;
