@@ -1,3 +1,4 @@
+export const dashboardCardsSupported=true;
 // Direct text/table PDF; artwork alone is embedded as an image.
 let libraries;
 function script(name){return new Promise((resolve,reject)=>{const el=document.createElement('script');el.src=new URL('./vendor/'+name,import.meta.url).href;el.onload=resolve;el.onerror=()=>{el.remove();reject(Error('PDF_LIBRARY_LOAD_FAILED'));};document.head.append(el);});}
