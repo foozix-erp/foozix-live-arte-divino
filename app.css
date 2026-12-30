@@ -1337,3 +1337,20 @@ body.v5-shell .workspace-tab[data-drop-side="after"]{box-shadow:inset -4px 0 0 #
 .dashboard-record-metrics dt{font-size:.75rem;color:#53687d}.dashboard-record-metrics dd{margin:0;font-weight:750}
 .dashboard-funding-alert{display:flex;align-items:baseline;gap:.75rem;padding:.65rem .9rem;margin-block:.35rem;border-inline-start:3px solid #cd8524}
 .dashboard-funding-alert p{margin:0}.dashboard-funding-alert>b{white-space:nowrap}
+
+.dashboard-report-cards{display:grid;gap:5px}
+[data-dashboard-card]{border:1px solid #d5e3e9;border-radius:9px;overflow:hidden;background:#f6f9fb;break-inside:avoid}
+[data-dashboard-row]{display:flex}
+[data-dashboard-row]+[data-dashboard-row]{border-top:1px solid #dae7eb}
+[data-dashboard-cell]{min-width:0;padding:5px 8px;border-inline-end:1px solid #dae7eb;display:grid;align-content:center;gap:2px;overflow-wrap:anywhere}
+[data-dashboard-cell]:last-child{border-inline-end:0}
+[data-dashboard-cell] small{font-size:.72rem;color:#516477;line-height:1.25}
+[data-dashboard-cell] strong{font-size:.82rem;color:#172c46;line-height:1.25}
+[data-dashboard-cell][data-tone=funding]{background:#f0f8f7}
+[data-dashboard-cell][data-tone=execution]{background:#f0f6fc}
+[data-dashboard-cell][data-tone=expense],[data-dashboard-cell][data-tone=warning]{background:#fcf6e9;--progress-color:#b46e0b}
+[data-dashboard-cell][data-tone=danger]{background:#fceef0;--progress-color:#c93e54}
+[data-dashboard-cell][data-tone=design]{background:#f6f1fa}
+[data-dashboard-cell] progress{width:100%;height:5px;accent-color:var(--progress-color,#218c80)}
+.project-finance-main .project-metric,.project-finance-detail .project-metric{padding-block:5px}
+@media(max-width:760px){[data-dashboard-row]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}[data-dashboard-cell]{border-bottom:1px solid #dae7eb}}

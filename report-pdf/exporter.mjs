@@ -18,7 +18,48 @@ export async function downloadReportPdf({reportHtml,cssText,filename,lang='ar',i
   function table(node){cancelled();ensure(18);const cell=n=>({content:n.tagName==='TH'&&textOf(n)==='النسبة المطبّقة على البند'?'نسبة':textOf(n),colSpan:Number(n.colSpan)||1,rowSpan:Number(n.rowSpan)||1});const parse=selector=>[...node.querySelectorAll(selector)].map(r=>{const cells=[...r.children].map(cell);return rtl?cells.reverse():cells;});const head=parse('thead>tr'),body=parse('tbody>tr'),foot=parse('tfoot>tr');if(!head.length&&!body.length&&!foot.length){[...node.rows].forEach(r=>body.push((rtl?[...r.cells].reverse():[...r.cells]).map(cell)));}
    pdf.autoTable({startY:y,head,body,foot,columnStyles:rtl&&head[0]?.length===8&&head[0].some(c=>c.content==='نسبة')?{0:{cellWidth:24},1:{cellWidth:21},2:{cellWidth:16},3:{cellWidth:24},4:{cellWidth:13},5:{cellWidth:41},6:{cellWidth:29},7:{cellWidth:22}}:{},showFoot:'lastPage',theme:'grid',margin:{top:17,left:10,right:10,bottom:15},tableWidth:190,rowPageBreak:'avoid',styles:{font:'Report',fontStyle:'normal',fontSize:9.5,halign:rtl?'right':'left',valign:'middle',cellPadding:2.3,lineColor:[204,224,220],lineWidth:.15,textColor:[28,55,53],overflow:'linebreak'},headStyles:{fillColor:[231,244,240],textColor:[15,82,71],fontStyle:'normal',fontSize:8.5},alternateRowStyles:{fillColor:[247,251,250]},footStyles:{fillColor:[231,244,240],textColor:[15,82,71],fontStyle:'normal'},didDrawPage:()=>{if(pdf.internal.getCurrentPageInfo().pageNumber>1){pdf.setFont('Report');pdf.setFontSize(7);pdf.setTextColor(85,110,104);pdf.text(filename,right,10,{align:'right'});}}});y=pdf.lastAutoTable.finalY+5;rows+=body.length+foot.length;renderedText+=body.length;}
   function panel(body,{columns=2,keep=false}={}){if(!body.length)return;ensure(keep?Math.min(255,body.length*10+5):15);pdf.autoTable({startY:y,body,theme:'plain',margin:{top:17,left:10,right:10,bottom:15},tableWidth:190,pageBreak:keep?'avoid':'auto',styles:{font:'Report',fontStyle:'normal',fontSize:9.5,halign:rtl?'right':'left',cellPadding:2.2,textColor:[28,55,53],fillColor:[242,249,247],overflow:'linebreak',valign:'middle'},columnStyles:columns===0?{0:{cellWidth:95},1:{cellWidth:95}}:columns===2?{0:{cellWidth:62},1:{cellWidth:128}}:{0:{cellWidth:47.5},1:{cellWidth:47.5},2:{cellWidth:47.5},3:{cellWidth:47.5}}});y=pdf.lastAutoTable.finalY+4;renderedText+=body.length;}
-  async function visit(node){cancelled();if(node.nodeType!==1)return;if(node.matches('table')){table(node);return;}if(node.matches('img')){if(!node.closest('.report-logo,.report-head,header'))return;await node.decode().catch(()=>{throw Error('PDF_REPORT_IMAGE_LOAD_FAILED');});ensure(17);const h=14,w=Math.min(45,h*node.naturalWidth/node.naturalHeight);pdf.addImage(node,'PNG',rtl?right-w:left,y,w,h);y+=18;return;}
+
+  const cardPalette={funding:[240,248,247],execution:[240,246,252],expense:[252,246,233],warning:[252,246,233],danger:[252,238,240],design:[246,241,250]};
+  function dashboardCard(node){
+   const width=right-left,padding=2,gap=1.8;
+   const bands=[...node.children].map(row=>{
+    const children=[...row.children],weights=children.map(cell=>Number(cell.dataset.weight)||1),total=weights.reduce((sum,w)=>sum+w,0);
+    const cells=children.map((cell,i)=>{
+     const w=width*weights[i]/total;
+     pdf.setFontSize(7);const labels=pdf.splitTextToSize(textOf(cell.querySelector('small')),w-padding*2);
+     pdf.setFontSize(8.5);const values=pdf.splitTextToSize(textOf(cell.querySelector('strong')),w-padding*2);
+     const bar=cell.querySelector('progress');
+     return {w,labels,values,progress:bar?bar.value:null,tone:cell.dataset.tone};
+    });
+    return {cells,h:Math.max(...cells.map(c=>3.4+c.labels.length*3+c.values.length*3.6+(c.progress===null?0:2.1)))};
+   });
+   const height=bands.reduce((sum,band)=>sum+band.h,0);
+   if(height>bottom-15)throw Error('PDF_DASHBOARD_CARD_EXCEEDS_PAGE');
+   ensure(height);
+   for(const {cells,h} of bands){
+    let edge=rtl?right:left;
+    for(const {w,labels,values,progress,tone} of cells){
+     const x=rtl?edge-w:edge,tx=rtl?edge-padding:x+padding,align=rtl?'right':'left';
+     pdf.setFillColor(...(cardPalette[tone]||[246,249,251]));
+     pdf.setDrawColor(213,227,233);pdf.setLineWidth(.15);pdf.rect(x,y,w,h,'FD');
+     let baseline=y+3.3;
+     pdf.setFontSize(7);pdf.setTextColor(75,95,113);
+     for(const line of labels){pdf.text(line,tx,baseline,{align});baseline+=3;}
+     pdf.setFontSize(8.5);pdf.setTextColor(23,44,70);
+     for(const line of values){pdf.text(line,tx,baseline,{align});baseline+=3.6;}
+     if(progress!==null){
+      const barWidth=w-padding*2,barY=baseline-2;
+      pdf.setFillColor(221,231,235);pdf.rect(x+padding,barY,barWidth,1,'F');
+      pdf.setFillColor(...(tone==='danger'?[201,62,84]:tone==='warning'?[180,110,11]:[33,140,128]));
+      const used=barWidth*progress/100;if(used>0)pdf.rect(rtl?x+padding+barWidth-used:x+padding,barY,used,1,'F');
+     }
+     edge+=rtl?-w:w;
+    }
+    y+=h;
+   }
+   y+=gap;renderedText++;
+  }
+  async function visit(node){cancelled();if(node.nodeType!==1)return;if(node.matches('[data-dashboard-card]')){dashboardCard(node);return;}if(node.matches('table')){table(node);return;}if(node.matches('img')){if(!node.closest('.report-logo,.report-head,header'))return;await node.decode().catch(()=>{throw Error('PDF_REPORT_IMAGE_LOAD_FAILED');});ensure(17);const h=14,w=Math.min(45,h*node.naturalWidth/node.naturalHeight);pdf.addImage(node,'PNG',rtl?right-w:left,y,w,h);y+=18;return;}
    if(node.matches('.report-party')){const cards=[...node.querySelectorAll('.report-identity-card')].map(c=>[...c.children].map(n=>textOf(n)).join('\n'));if(cards.length){panel([rtl?cards.reverse():cards],{columns:0,keep:true});for(const n of node.children)if(!n.matches('.report-identity-card'))await visit(n);return;}}
    if(node.matches('.report-summary')){for(const n of node.children)if(n.matches('h1,h2,h3,h4'))await visit(n);const pairs=[...node.children].filter(n=>n.matches('div')).map(n=>{const v=n.querySelector('strong,b'),copy=n.cloneNode(true);copy.querySelectorAll('strong,b').forEach(x=>x.remove());return rtl?[v?textOf(v):'',textOf(copy)]:[textOf(copy),v?textOf(v):''];});panel(pairs);return;}
    if(node.matches('.report-totals')){const cards=[...node.children],body=[];for(let i=0;i<cards.length;i+=2){const pair=[textOf(cards[i]),cards[i+1]?textOf(cards[i+1]):''];body.push(rtl?pair.reverse():pair);}panel(body,{columns:0,keep:true});return;}
