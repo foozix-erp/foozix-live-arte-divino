@@ -1328,3 +1328,12 @@ body.v5-shell .workspace-tab[data-drop-side="after"]{box-shadow:inset -4px 0 0 #
 @media(max-width:650px){.company-performance-evidence>.report-table{overflow:visible}.company-performance-evidence table,.company-performance-evidence tbody{display:block;width:100%;min-width:0}.company-performance-evidence thead{display:none}.company-performance-evidence tr{display:block;margin:12px 0;padding:12px;background:#fff;border:1px solid #d2e7e0;border-radius:12px}.company-performance-evidence td{display:block;min-width:0!important;width:100%;padding:7px 0!important;border:0!important;box-sizing:border-box}.company-performance-evidence td::before{content:attr(data-label);display:block;font-size:.88em;font-weight:700;color:#40675f;margin-bottom:2px}}
 
 .panel.period-report-panel{display:block;min-width:0}
+
+.dashboard-record-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.8rem 1rem}
+.dashboard-record-head>div{display:grid;gap:.2rem;min-width:0}
+.dashboard-record-head small{color:#53687d}
+.dashboard-progress{background:#eef9f6;color:#08695f;border-radius:999px;padding:.35rem .7rem;font-size:.8rem}
+.dashboard-record-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));margin:0;border-top:1px solid #dce8ea}
+.dashboard-record-metrics dt{font-size:.75rem;color:#53687d}.dashboard-record-metrics dd{margin:0;font-weight:750}
+.dashboard-funding-alert{display:flex;align-items:baseline;gap:.75rem;padding:.65rem .9rem;margin-block:.35rem;border-inline-start:3px solid #cd8524}
+.dashboard-funding-alert p{margin:0}.dashboard-funding-alert>b{white-space:nowrap}
