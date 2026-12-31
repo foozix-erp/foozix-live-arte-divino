@@ -144,6 +144,7 @@ main{width:calc(100% - 1.5rem);max-width:76rem;box-sizing:border-box;overflow:hi
 <div id="actions"><button id="approve" disabled>اعتماد الدفعة بعد المراجعة</button><button id="execute" disabled>تسجيل الدفعة المعتمدة</button></div>
 </section>
 </main>
+<script src="payroll-items.js?v=5.0.125-system.49"></script>
 <script>
 // GENERATED_SHARED_EVIDENCE_START
 // Evidence stays in this browser profile, scoped to the authenticated user.
@@ -854,7 +855,7 @@ async function addRow(draft={}){
   const body=document.querySelector('#rows tbody');
   if(body.rows.length>=MAX_BATCH_ROWS)throw Error('الحد الأقصى '+MAX_BATCH_ROWS+' حركة للدفعة.');
   const row=body.insertRow();
-  const labels={employeeId:'الموظف / الشريك',expenseItemId:'بند المصروف التشغيلي',transactionDate:'التاريخ',type:'نوع الحركة',clientId:'العميل',projectId:'المشروع',partyId:'المورد',finishItemId:'البند',agreementId:'الاتفاق',amount:'المبلغ',paymentMethod:'طريقة الدفع',accountId:'الحساب',description:'البيان',notes:'الملاحظات',companyBears:'على حساب الشركة'};
+  const labels={employeeId:'الموظف / الشريك',expenseSubcategory:'بند المرتبات',expenseItemId:'بند المصروف التشغيلي',transactionDate:'التاريخ',type:'نوع الحركة',clientId:'العميل',projectId:'المشروع',partyId:'المورد',finishItemId:'البند',agreementId:'الاتفاق',amount:'المبلغ',paymentMethod:'طريقة الدفع',accountId:'الحساب',description:'البيان',notes:'الملاحظات',companyBears:'على حساب الشركة'};
   const optional=new Map();
   const put=(name,input)=>{
     input.name=name;
@@ -946,6 +947,7 @@ async function addRow(draft={}){
     wrapper.textContent=label;input.name=name;wrapper.append(input);detailFields.append(wrapper);return input;
   }
   const employee=put('employeeId',picker(lookups.employees,'معرف الموظف',x=>[x['الاسم العربي'],x['الاسم الإنجليزي']].filter(Boolean).join(' — ')));employee.setAttribute('aria-label','الموظف / الشريك');
+  const payrollItem=put('expenseSubcategory',picker(PayrollItems.items,'value',item=>item.value));
   const expense=put('expenseItemId',picker(lookups.expenseItems,'معرف بند المصروف'));
   const target=extraPicker('transferTargetId','الحساب المستلم للتحويل',lookups.cashAccounts,'معرف الحساب النقدي');
   const original=extraPicker('originalId','الحركة الأصلية',[],'id');
@@ -1005,6 +1007,7 @@ async function addRow(draft={}){
     payment.required=account.required=!payment.disabled;syncAdvance();
     employee.disabled=!['EMPLOYEE_LOAN','EMPLOYEE_LOAN_REPAYMENT','PAYROLL_PAYMENT','PARTNER_WITHDRAWAL','PARTNER_DEPOSIT'].includes(type.value);
     employee.required=!employee.disabled;employee.closest('td').hidden=employee.disabled;
+    payrollItem.disabled=type.value!=='PAYROLL_PAYMENT';payrollItem.required=!payrollItem.disabled;payrollItem.closest('td').hidden=payrollItem.disabled;
     expense.disabled=type.value!=='OPERATING_EXPENSE';expense.required=!expense.disabled;
     for(const field of [party,agreement,finish,expense])field.closest('td').hidden=field.disabled;
     target.disabled=type.value!=='INTERNAL_TRANSFER';target.required=!target.disabled;
@@ -1118,6 +1121,7 @@ async function addRow(draft={}){
     const learned=matchBatchLearning(draft.description??draft.text);
     const bankReceiptNeedsSource=!matchedProject&&baseline==='CUSTOMER_RECEIPT'&&
       /(?:^| )دف(?:عه|عات) البنك عن شهر(?: |$)/u.test(normalizeBatchSearch(matchText));
+    if(!baseline&&matchedEmployee&&PayrollItems.infer(matchText))baseline='PAYROLL_PAYMENT';
     const suggestedType=bankReceiptNeedsSource?'':baseline||learned?.type||(matchedProject&&draft.amount?'PROJECT_EXPENSE':'');
     if([...type.options].some(option=>option.value===suggestedType)){type.value=suggestedType;type.onchange()}
     if(bankReceiptNeedsSource){
@@ -1126,6 +1130,7 @@ async function addRow(draft={}){
       hint.textContent='حدد مصدر دفعة البنك ونوعها قبل الاعتماد؛ وصف الفترة لا يحدد جهة التحصيل.';
       type.closest('td').append(hint);
     }
+    if(type.value==='PAYROLL_PAYMENT')payrollItem.value=PayrollItems.infer(matchText);
     if(matchedEmployee&&!employee.disabled)employee.value=matchedEmployee['معرف الموظف'];
     const normalizedAdvanceText=' '+normalizeBatchSearch(matchText)+' ';
     const namedAdvanceProjects=type.value==='SUPPLIER_ADVANCE'?lookups.projects.filter(record=>
@@ -1494,6 +1499,10 @@ document.querySelector('#batch-editor').onsubmit=async event=>{
         else item.returnDisposition=get('returnDisposition').value;
       }
       if(item.type==='INTERNAL_TRANSFER')item.targetAccountId=get('transferTargetId').value;
+      if(item.type==='PAYROLL_PAYMENT'){
+        item.expenseGroup=PayrollItems.group;
+        item.expenseSubcategory=get('expenseSubcategory').value;
+      }
       if(item.expenseItemId){
         const expense=lookups.expenseItems.find(x=>x['معرف بند المصروف']===item.expenseItemId);
         item.expenseGroup=expense['المجموعة الرئيسية'];item.expenseSubcategory=expense['البند الفرعي'];
